@@ -7,8 +7,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from docuseek import config  # noqa: E402
+from docuseek.llm import CLOUD, PRIVATE, LLMError, ask_text, get_provider  # noqa: E402
 
-PACKAGES = ["streamlit", "google.genai", "groq", "pymupdf", "torch", "sentence_transformers", "faiss",
+PACKAGES = ["streamlit", "google.genai", "httpx", "pymupdf", "torch", "sentence_transformers", "faiss",
             "rank_bm25", "numpy", "duckdb", "pandas", "openpyxl", "ddgs", "dotenv", "pytest"]
 
 
@@ -42,29 +43,14 @@ def check_web() -> None:
         raise CheckFailed("no results")
 
 
-def require_key(name: str) -> str:
-    key = config.get_key(name)
-    if not key:
-        raise CheckFailed(f"{name} is empty: add it to .env")
-    return key
-
-
-def check_gemini() -> None:
-    from google import genai
-    from google.genai import types
-
-    options = types.HttpOptions(timeout=30_000)
-    client = genai.Client(api_key=require_key("GEMINI_API_KEY"), http_options=options)
-    client.models.generate_content(model=config.GEMINI_MODEL, contents="Reply with: ok")
-
-
-def check_groq() -> None:
-    from groq import Groq
-
-    client = Groq(api_key=require_key("GROQ_API_KEY"), timeout=30, max_retries=0)
-    client.chat.completions.create(
-        model=config.GROQ_MODEL, messages=[{"role": "user", "content": "Reply with: ok"}], max_completion_tokens=50
-    )
+def check_llm(mode: str) -> None:
+    """Send one tiny request. For Ollama this also loads the model, which can take over a minute."""
+    provider = get_provider(mode)
+    try:
+        provider.check()
+        ask_text(provider, "Be brief.", "Reply with: ok")
+    except LLMError as error:  # these messages are written by us and never contain a key
+        raise CheckFailed(str(error)) from error
 
 
 def run(name: str, check) -> bool:
@@ -89,8 +75,8 @@ if __name__ == "__main__":
             pool.submit(run, "Embedding and reranker models", check_models),
             pool.submit(run, "DuckDB query", check_duckdb),
             pool.submit(run, "Web search", check_web),
-            pool.submit(run, "Gemini key", check_gemini),
-            pool.submit(run, "Groq key", check_groq),
+            pool.submit(run, "Gemini (Cloud mode)", lambda: check_llm(CLOUD)),
+            pool.submit(run, "Ollama (Private mode)", lambda: check_llm(PRIVATE)),
         ]
         results += [job.result() for job in jobs]
     print(f"\n{sum(results)} of {len(results)} checks passed")

@@ -8,13 +8,20 @@ load_dotenv()
 
 APP_NAME = "DocuSeek"
 
-# LLMs
+# Cloud LLM
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_THINKING_LEVEL = "low"
-GROQ_MODEL = "openai/gpt-oss-120b"
-LLM_TIMEOUT_SECONDS = 45
+GEMINI_TIMEOUT_SECONDS = 45
 
-# Local models
+# Private LLM, on this laptop. The first request also loads the model, which can take over a minute.
+OLLAMA_URL = "http://127.0.0.1:11434"
+OLLAMA_MODEL = "qwen3.5:4b-q4_K_M"
+OLLAMA_NUM_CTX = 8192  # tokens the model can read and write in one request
+OLLAMA_MAX_TOKENS = 1024  # longest reply
+OLLAMA_KEEP_ALIVE = "30m"  # how long the model stays loaded after a question
+OLLAMA_TIMEOUT_SECONDS = 300
+
+# Search models. They run on the CPU, which leaves the graphics memory to the private LLM.
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # The bge authors recommend this prefix on questions (not on document text).
 EMBEDDING_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "

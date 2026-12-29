@@ -4,9 +4,8 @@
 # UI
 streamlit==1.69.0
 
-# LLMs
+# Cloud LLM (the private LLM uses the Ollama app)
 google-genai==3.12.0
-groq==1.7.0
 
 # PDF
 pymupdf==2.3
@@ -25,9 +24,10 @@ duckdb==2.0.1
 pandas==3.1.2
 openpyxl==3.1.5
 
-# Web search and config
+# Web search, HTTP and config
 ddgs==9.16.3
 python-dotenv==1.2.5
+httpx==0.29.0
 
 # Tests
 pytest==9.2.0

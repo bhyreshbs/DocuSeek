@@ -4,8 +4,9 @@ import re
 from dataclasses import dataclass, field
 
 from docuseek import config
+from docuseek.answering import answer_from_passages
 from docuseek.indexing import DocumentIndex
-from docuseek.llm import answer_from_passages
+from docuseek.llm import Provider
 from docuseek.retrieval import Hit, search
 
 FOLLOW_UP = re.compile(r"^(and|but|so|also|what about|how about|why)\b|\b(it|its|they|them|their|that|those|this|these)\b", re.I)
@@ -44,14 +45,16 @@ def is_relevant(hits: list[Hit]) -> bool:
     return bool(hits) and hits[0].score >= config.RERANK_THRESHOLD
 
 
-def answer_question(question: str, index: DocumentIndex, history: list[tuple[str, str]]) -> Answer:
+def answer_question(
+    provider: Provider, question: str, index: DocumentIndex, history: list[tuple[str, str]]
+) -> Answer:
     """Search the PDFs, check the evidence, and return a cited answer."""
     history = history[-config.HISTORY_TURNS :]
     hits = search(index, search_text(question, history))
     if not is_relevant(hits):
         return NOT_FOUND
 
-    result = answer_from_passages(question, hits, history)
+    result = answer_from_passages(provider, question, hits, history)
     if not result.answerable:
         return NOT_FOUND
     sources = [Source(n, hits[n - 1].chunk.file_name, hits[n - 1].chunk.page, hits[n - 1].chunk.text) for n in result.sources]

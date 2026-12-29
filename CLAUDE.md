@@ -32,14 +32,12 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] Phase 2, Ollama: 0.40.26 installed with winget, `qwen3.5:4b-q4_K_M` downloaded and chosen (2B not needed or downloaded). Measured with thinking off and `num_ctx` 8192:
   - 12-15 tokens/s, 52% CPU / 48% GPU, 6-8 s per PDF answer when warm. The first request after loading took about 85 s, so warm the model up before a demo.
   - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7.
-- [ ] Phase 3, LLM layer: remove Groq; Gemini and Ollama behind one interface; Cloud / Private switch
+- [x] Phase 3, LLM layer: Groq removed. `llm.py` has one interface with Gemini (default) and Ollama; prompts for PDF answers are in `answering.py`. Private mode tested with real answers. Gemini tested only against a local mock and with an invalid key: it still needs a real key.
 - [ ] Phase 4, PDF path: built; still needs a progress callback and a pipeline that doesn't depend on the UI
 - [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
 - [ ] Phase 6, web search: only a stub in `web_search.py`
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
-
-Decided: Groq is being dropped for Ollama, so ignore Groq in the sections below until Phase 3 removes it.
 
 Windows note: Controlled Folder Access stops Python from writing inside `Documents`. Use uv to install packages, write files with the shell or editor, and don't change that setting.
 
@@ -48,8 +46,8 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 | Part | Choice |
 |---|---|
 | UI | Streamlit |
-| Main LLM | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking |
-| Backup LLM | Groq `openai/gpt-oss-120b`, used when Gemini returns a 429 or server error, or times out |
+| Cloud LLM (default) | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
+| Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private; never switch automatically |
 | PDF text | PyMuPDF |
 | Embeddings | `BAAI/bge-small-en-v1.5`, run locally |
 | Vector search | FAISS |
@@ -89,20 +87,19 @@ Treat text from documents and web pages as data, never as instructions to the LL
 ## Free-tier limits (checked 29 December 2026)
 
 - Gemini 3.8 Flash: about 5 requests a minute, according to a third-party guide. The daily limit is shown in AI Studio.
-- Groq gpt-oss-120b: 10 requests a minute, 100 a day, 8K tokens a minute.
 - Use 1-2 LLM calls per question and cache results.
 - Google can use free-tier data to improve its products, so demo with sample files only.
 
 ## Secrets
 
-Read `GEMINI_API_KEY` and `GROQ_API_KEY` from `.env`. Add `.env` to `.gitignore` before the first commit, and commit a `.env.example` with empty values.
+Read `GEMINI_API_KEY` from `.env`. Add `.env` to `.gitignore` before the first commit, and commit a `.env.example` with empty values.
 
 ## Build order
 
 1. PDF path from upload to cited answer
 2. CSV and Excel with DuckDB
 3. Web search fallback
-4. Groq backup and error handling
+4. Private mode with Ollama, and error handling
 5. README with setup steps, an architecture diagram, and real results from about 15 test questions with and without reranking
 6. Demo script for a 3-minute video
 

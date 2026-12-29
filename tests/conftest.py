@@ -1,15 +1,32 @@
-"""Shared test setup. No test calls a real LLM: `fake_gemini` stands in for it."""
+"""Shared test setup. No test here calls a real LLM: `llm` is a fake provider."""
 
 import json
 from pathlib import Path
 
 import pytest
 
-from docuseek import llm
 from docuseek.indexing import build_index, embed_file
 from docuseek.loaders import load_pdf
 
 SAMPLE_PDF = Path(__file__).parent.parent / "sample_data" / "bluepeak_handbook.pdf"
+
+
+class FakeProvider:
+    """Returns the given replies in order (the last one repeats) and records every prompt."""
+
+    mode = "Cloud"
+
+    def __init__(self) -> None:
+        self.replies: list = [{}]
+        self.prompts: list[str] = []
+
+    def check(self) -> None:
+        pass
+
+    def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
+        self.prompts.append(prompt)
+        reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        return reply if isinstance(reply, str) else json.dumps(reply)
 
 
 @pytest.fixture(scope="session")
@@ -18,18 +35,5 @@ def index():
 
 
 @pytest.fixture
-def fake_gemini(monkeypatch):
-    """Set the reply with fake_gemini.reply = {...}; prompts are recorded in fake_gemini.prompts."""
-
-    class Fake:
-        reply: dict = {}
-        prompts: list[str] = []
-
-        def __call__(self, prompt: str) -> str:
-            self.prompts.append(prompt)
-            return json.dumps(self.reply)
-
-    fake = Fake()
-    fake.prompts = []
-    monkeypatch.setattr(llm, "call_gemini", fake)
-    return fake
+def llm():
+    return FakeProvider()

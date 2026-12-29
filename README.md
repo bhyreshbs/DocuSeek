@@ -3,11 +3,14 @@
 Ask questions about your documents and get answers with sources.
 
 **Working now:** PDF upload, search and cited answers.
-**Coming next:** CSV and Excel questions, web search when the documents have no answer, and a backup LLM.
+**Coming next:** CSV and Excel questions, and web search when the documents have no answer.
 
 ## Setup
 
-You need Python 3.12 and a free [Gemini API key](https://aistudio.google.com/apikey). The [Groq key](https://console.groq.com/keys) is for the backup LLM, which isn't built yet.
+You need Python 3.12 and at least one of these:
+
+- **Cloud mode:** a free [Gemini API key](https://aistudio.google.com/apikey).
+- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -18,7 +21,7 @@ copy .env.example .env
 
 On macOS or Linux, use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`.
 
-Add your keys to `.env`, then check the setup. The first run downloads two small models.
+For Cloud mode, add your key to `.env`. Then check the setup. The first run downloads two small models.
 
 ```powershell
 python scripts/check_setup.py
@@ -32,15 +35,16 @@ python scripts/check_setup.py
 streamlit run app.py
 ```
 
-Upload `sample_data/bluepeak_handbook.pdf` and try "What is the daily meal allowance?". The sample files are made up. Don't upload private files: Google can use free-tier data to improve its products.
+Upload `sample_data/bluepeak_handbook.pdf` and try "What is the daily meal allowance?". The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
 
 ## How it works
 
 1. `loaders.py` reads the text of each PDF page.
 2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
 3. `retrieval.py` searches both, merges the results and reranks them to the best five.
-4. `llm.py` asks Gemini to answer from those chunks only, and to say if they don't contain the answer.
-5. `router.py` runs these steps in order, and `ui.py` shows the answer with its file and page.
+4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
+5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar.
+6. `router.py` runs these steps in order, and `ui.py` shows the answer with its file and page.
 
 All settings are in `docuseek/config.py`.
 
