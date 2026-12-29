@@ -29,7 +29,9 @@ To submit:
 Working in 8 phases (this replaces the order in "Build order"). Stop after each phase until the user says "next".
 
 - [x] Phase 1, check: setup and the PDF path exist; 23 tests pass with a fake LLM. No `.env` yet, so no real LLM answer has been tested.
-- [ ] Phase 2, Ollama: install it (needs the user's yes), then test `qwen3.5:4b-q4_K_M`
+- [x] Phase 2, Ollama: 0.40.26 installed with winget, `qwen3.5:4b-q4_K_M` downloaded and chosen (2B not needed or downloaded). Measured with thinking off and `num_ctx` 8192:
+  - 12-15 tokens/s, 52% CPU / 48% GPU, 6-8 s per PDF answer when warm. The first request after loading took about 85 s, so warm the model up before a demo.
+  - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7.
 - [ ] Phase 3, LLM layer: remove Groq; Gemini and Ollama behind one interface; Cloud / Private switch
 - [ ] Phase 4, PDF path: built; still needs a progress callback and a pipeline that doesn't depend on the UI
 - [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
