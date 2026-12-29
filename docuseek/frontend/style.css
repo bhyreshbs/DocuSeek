@@ -191,7 +191,7 @@ aside{width:300px;padding:18px 20px;border-right:1px solid var(--line)}
 
 /* Answers */
 .old,.old *{animation:none!important}
-.under{min-height:36px;display:flex;justify-content:space-between;align-items:start;gap:16px}#new[hidden]{display:block;visibility:hidden}#new{flex:none;height:32px;margin-top:2px;font-size:13px;font-weight:500;color:var(--mute);transition:color .2s}#new:hover{color:var(--ink)}#new.sure{color:var(--bad-t)}
+.under{min-height:36px;display:flex;justify-content:space-between;align-items:start;gap:16px}#new[hidden]{display:block!important;visibility:hidden}#new{flex:none;height:32px;margin-top:2px;font-size:13px;font-weight:500;color:var(--mute);transition:color .2s}#new:hover{color:var(--ink)}#new.sure{color:var(--bad-t)}
 .backup{margin:-10px 0 18px;font-size:14px;color:var(--mute)}
 .q{animation:ask calc(.45s*var(--slow)) var(--ease)}@keyframes ask{from{transform:translateY(28px) scale(.96);opacity:0}}
 .w{display:inline-block;max-width:100%;overflow-wrap:anywhere;animation:word calc(.5s*var(--slow)) var(--ease) backwards}@keyframes word{from{opacity:0;transform:translateY(7px);filter:blur(4px)}}
