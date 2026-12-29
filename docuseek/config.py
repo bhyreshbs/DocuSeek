@@ -1,0 +1,45 @@
+"""All settings in one place, so nothing is hardcoded in the other modules."""
+
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+APP_NAME = "DocuSeek"
+
+# LLMs
+GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_THINKING_LEVEL = "low"
+GROQ_MODEL = "openai/gpt-oss-120b"
+LLM_TIMEOUT_SECONDS = 45
+
+# Local models
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+# The bge authors recommend this prefix on questions (not on document text).
+EMBEDDING_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+
+# Chunking, in embedding-model tokens. The reranker reads at most 512 tokens
+# for question + chunk together, so chunks must stay well below that.
+CHUNK_TOKENS = 350
+CHUNK_OVERLAP_TOKENS = 50
+
+# Retrieval
+CANDIDATES = 20  # merged FAISS + BM25 results sent to the reranker
+TOP_K = 5  # chunks sent to the LLM
+RRF_K = 60  # standard constant for reciprocal rank fusion
+
+# The reranker gives raw scores, not 0-1. See README for how this was chosen.
+RERANK_THRESHOLD = 0.0
+
+# Chat
+HISTORY_TURNS = 3  # earlier question/answer pairs shown to the LLM
+
+# Web search
+WEB_RESULTS = 5
+
+
+def get_key(name: str) -> str | None:
+    """Return an API key from the environment or .env, or None if it is empty."""
+    return os.getenv(name, "").strip() or None

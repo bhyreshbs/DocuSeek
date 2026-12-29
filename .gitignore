@@ -1,0 +1,22 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local indexes and caches
+.cache/
+*.faiss
+*.pkl
+*.duckdb
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
