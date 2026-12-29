@@ -200,6 +200,7 @@ aside{width:300px;padding:18px 20px;border-right:1px solid var(--line)}
 button.cite{vertical-align:2px;margin:0 1px;transition:background .2s,color .2s}button.cite:hover{background:var(--doc);color:#fff}
 .src>button>span{display:flex;align-items:center;gap:10px;overflow:hidden}.night .cite{color:#c9d8ff}
 .src>button{transition:color .2s}.src>button:hover svg{color:var(--ink)}
+.src a.goto{width:max-content;max-width:100%;line-height:40px;text-decoration:none}.src .title{padding-bottom:4px;color:var(--ink);font-weight:500}
 .goto{height:40px;margin:-8px 0 10px;font-size:15px;font-weight:500;color:var(--doc-t)}.goto:hover{text-decoration:underline;text-underline-offset:4px}
 .try button{animation:rise calc(.4s*var(--slow)) calc(var(--i)*60ms) var(--ease) backwards;transition:color .2s}
 

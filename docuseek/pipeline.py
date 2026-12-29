@@ -88,7 +88,7 @@ class Workspace:
     def ask(
         self, provider: Provider, question: str, history: list[tuple[str, str]], on_progress: OnProgress = ignore
     ) -> Answer:
-        """Answer from the documents. Stages: searching, querying (only for tables), checking."""
+        """Answer from the documents, or else the web. Stages: searching, querying (only for tables), checking, web."""
         documents = dict(self.documents)  # a copy, in case one is added or removed meanwhile
         if not documents:
             return Answer("Add a document first, then ask again.", found=False)

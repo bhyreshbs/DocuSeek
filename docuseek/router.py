@@ -1,18 +1,21 @@
-"""Take a question from start to finish: choose PDFs, tables or both, and check the evidence. Web search comes next."""
+"""Take a question from start to finish: choose PDFs, tables or both, check the evidence, and search the web if they have no answer."""
 
 import re
 from dataclasses import dataclass, field
 
 from docuseek import config
-from docuseek.answering import answer_from_evidence, excerpt, group_digits, renumber
+from docuseek.answering import answer_from_evidence, answer_from_web, excerpt, group_digits, renumber
 from docuseek.indexing import DocumentIndex
 from docuseek.llm import Provider
 from docuseek.progress import OnProgress, ignore
 from docuseek.retrieval import Hit, search
 from docuseek.table_search import is_about_tables, search_tables
 from docuseek.tables import Database, Result, Table
+from docuseek.web_search import WebSearchError, search_web
 
 FOLLOW_UP = re.compile(r"^(and|but|so|also|what about|how about|why)\b|\b(it|its|they|them|their|that|those|this|these|one|ones|same|he|she|his|her|him|there|instead)\b", re.I)
+
+EXCERPT_CHARS = 400  # text from web pages doesn't always have full stops
 
 
 @dataclass(frozen=True)
@@ -49,10 +52,22 @@ class TableSource:
 
 
 @dataclass(frozen=True)
+class WebSource:
+    """A web page, with the part of it that supports the answer."""
+
+    number: int
+    title: str
+    url: str
+    site: str
+    excerpt: tuple[str, str, str]
+    kind: str = "web"
+
+
+@dataclass(frozen=True)
 class Answer:
     text: str
     found: bool
-    sources: list[Source | TableSource] = field(default_factory=list)
+    sources: list[Source | TableSource | WebSource] = field(default_factory=list)
 
     def for_history(self) -> str:
         """The text plus any SQL, so that a follow-up like "and the lowest?" can build on the last query."""
@@ -61,6 +76,8 @@ class Answer:
 
 
 NOT_FOUND = Answer("I couldn't find the answer in your documents.", found=False)
+NOT_ON_WEB = Answer("I couldn't find the answer in your documents or on the web.", found=False)
+ONLY_WIKIPEDIA = Answer("I couldn't find the answer in your documents or on Wikipedia. Other search sites are blocking the app right now, so try again in a few minutes.", found=False)
 
 
 def search_text(question: str, history: list[tuple[str, str]]) -> str:
@@ -87,13 +104,28 @@ def answer_question(
     history: list[tuple[str, str]],
     on_progress: OnProgress = ignore,
 ) -> Answer:
-    """Search the PDFs, the tables or both, check the evidence, and return a cited answer.
+    """Answer from the documents, or from the web if they don't have the answer. Every answer has sources.
 
-    Reports "searching", "querying" (only for tables), then "checking".
+    Reports "searching", "querying" (only for tables), "checking", then "web" (only if it is needed).
     """
-    on_progress("searching", 0, 1)
     history = history[-config.HISTORY_TURNS :]
     text = search_text(question, history)
+    found = _answer_from_documents(provider, question, text, index, database, tables, history, on_progress)
+    return found if found.found else _answer_from_web(provider, question, text, history, on_progress)
+
+
+def _answer_from_documents(
+    provider: Provider,
+    question: str,
+    text: str,
+    index: DocumentIndex | None,
+    database: Database,
+    tables: list[Table],
+    history: list[tuple[str, str]],
+    on_progress: OnProgress,
+) -> Answer:
+    """Search the PDFs, the tables or both, and check the evidence."""
+    on_progress("searching", 0, 1)
     hits = search(index, text) if index else []
     if not is_relevant(hits):
         hits = []
@@ -136,3 +168,23 @@ def _write_answer(
             sources.append(TableSource(number, places, result.sql, result.columns, result.rows, result.more))
     text = renumber(reply.answer, reply.sources)
     return Answer(group_digits(text, result) if result else text, found=True, sources=sources)
+
+
+def _answer_from_web(
+    provider: Provider, question: str, text: str, history: list[tuple[str, str]], on_progress: OnProgress
+) -> Answer:
+    """Search the web. If that fails, say so: the LLM is never asked to answer from memory."""
+    on_progress("web", 0, 1)
+    try:
+        results = search_web(text)
+    except WebSearchError as error:
+        return Answer(f"{NOT_FOUND.text} I tried the web too, but that didn't work. {error}", found=False)
+    on_progress("web", 1, 1)  # also stops here if the user pressed Stop during the search
+    reply = answer_from_web(provider, question, results, history if text != question else [])
+    if not reply.answerable:
+        return ONLY_WIKIPEDIA if all(result.site == "en.wikipedia.org" for result in results) else NOT_ON_WEB
+    sources = [
+        WebSource(number, result.title, result.url, result.site, tuple(part[:EXCERPT_CHARS] for part in excerpt(result.text, reply.answer)))
+        for number, result in enumerate((results[n - 1] for n in reply.sources), start=1)
+    ]
+    return Answer(renumber(reply.answer, reply.sources), found=True, sources=sources)

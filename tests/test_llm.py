@@ -61,6 +61,21 @@ def test_gemini_errors_are_clear_and_never_show_the_original_text(status, messag
 
 # Ollama
 
+def test_ollama_loads_with_the_settings_that_questions_use():
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "hello"}})
+
+    provider = ollama(handler)
+    provider.load()
+    provider.generate("s", "p")
+    assert "prompt" not in sent[0]
+    assert [r["model"] for r in sent] == [config.OLLAMA_MODEL] * 2 and sent[0]["keep_alive"] == sent[1]["keep_alive"]
+    assert sent[0]["options"]["num_ctx"] == sent[1]["options"]["num_ctx"]
+
+
 def test_ollama_sends_the_right_settings():
     sent = []
 

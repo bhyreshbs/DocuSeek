@@ -96,6 +96,7 @@ class Session:
         self._mode_problem = ""
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="docuseek")
         self._pool.submit(lambda: (get_embedder(), get_reranker()))  # load the models before they are needed
+        self._pool.submit(lambda: get_provider(PRIVATE).load())  # also in Cloud mode, where it is the backup; errors show up when it is used
         self._check: Future = self._pool.submit(self._check_mode, self.mode)
 
     # What the page needs

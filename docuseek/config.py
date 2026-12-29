@@ -13,7 +13,7 @@ APP_NAME = "DocuSeek"
 # Tried in this order. The second one is lighter, has its own free limit, and is often up when the first is overloaded.
 GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
 GEMINI_THINKING_LEVEL = "low"
-GEMINI_TIMEOUT_SECONDS = 20  # per model
+GEMINI_TIMEOUT_SECONDS = 12  # per model
 GEMINI_PAUSE_SECONDS = 300  # how long a model that failed is skipped
 
 # Private LLM, on this laptop. The first request also loads the model, which can take over a minute.
@@ -56,7 +56,13 @@ SQL_MEMORY_LIMIT = "1GB"
 TABLE_PROMPT_CHARS = 10_000  # room for table descriptions, so they fit in OLLAMA_NUM_CTX
 
 # Web search
-WEB_RESULTS = 5
+WEB_RESULTS = 6
+WEB_SITE_TIMEOUT_SECONDS = 6  # per search site
+WEB_TIMEOUT_SECONDS = 15  # for the whole search
+WEB_PREVIEW_CHARS = 700
+WEB_PAGES = 3  # pages to open
+WEB_PAGE_TIMEOUT_SECONDS = 4
+WEB_PAGE_WORDS = 2000  # how far to read each page
 
 # Uploads
 MAX_FILE_MB = 50

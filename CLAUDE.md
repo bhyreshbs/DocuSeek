@@ -46,10 +46,15 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Table answers take two LLM calls, about 6 to 16 s in Private mode.
 - [x] Gemini as the main model, Ollama as the backup (the user's decision, 29 December 2026, after adding a key to `.env`):
   - Cloud mode tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite`, then the laptop model. The answer says when the laptop model wrote it. Private never falls back to the cloud.
-  - A Gemini model that fails is skipped for 5 minutes (`GEMINI_PAUSE_SECONDS`), so its 20 s timeout isn't paid on every question.
+  - A Gemini model that fails is skipped for 5 minutes (`GEMINI_PAUSE_SECONDS`), so its 12 s timeout isn't paid on every question. The laptop model is loaded when the app opens, also in Cloud mode, because loading it takes 30 to 60 s.
   - On 29 December 3.8 Flash gave only 503 errors and timeouts, and the answers I could trace came from 3.5 Flash-Lite. Test 3.8 Flash in Phase 7, and test both Cloud and Private.
   - Tests never read the real `.env` (see `tests/conftest.py`).
-- [ ] Phase 6, web search: only a stub in `web_search.py`
+- [x] Phase 6, web search: runs only when the documents don't have the answer, and only the question (plus the previous question for a follow-up) goes online. Tested with real searches and the private model, and with the internet cut off.
+  - `ddgs` was blocked after about 40 quick searches on 29 December, so Wikipedia's official search is the backup. Don't run many real searches in a row, above all before the demo. "No results found" from `ddgs` often means blocked.
+  - The top 3 pages are opened and the reranker picks two parts of each, because previews leave out details such as live prices.
+  - If the search fails, the LLM isn't asked at all. Questions about the user's own company must not be answered from the web (rule in `WEB_PROMPT`).
+  - Known miss: "Who won the 2022 FIFA World Cup?", then "Who was their captain?" gave "not found" with the private model.
+  - Tests never go online (the `web` fixture in `tests/conftest.py`).
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
 
@@ -68,7 +73,7 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 | Keyword search | BM25 (`rank-bm25`) |
 | Reranker | `cross-encoder/ms-marco-MiniLM-L-6-v2`, run locally |
 | CSV and Excel | DuckDB |
-| Web search | `ddgs` (no key, but unofficial and can get blocked) |
+| Web search | `ddgs` (no key, but unofficial and can get blocked), then Wikipedia's official API |
 
 Check the exact Gemini model ID and SDK usage against the current Google docs before coding.
 

@@ -2,8 +2,7 @@
 
 Ask questions about your documents and get answers with sources.
 
-**Working now:** questions about PDF, CSV and Excel files, answered with sources.
-**Coming next:** web search when the documents have no answer.
+Answers come from your PDF, CSV and Excel files. If they don't have the answer, DocuSeek searches the web, and every answer shows which one it used.
 
 ## Setup
 
@@ -56,6 +55,16 @@ Tables take a different path to the same answer step:
 4. The answer shows the SQL, the rows it returned and, where it fits, a bar chart.
 
 The LLM's SQL is never trusted. Each query must be a single SELECT on your own tables. It runs in a read-only transaction with file and internet access turned off, and stops after 10 seconds or 1 GB of memory. Queries that join two tables and then add up both are refused, because they count rows twice and give wrong totals without an error.
+
+### Web search
+
+`web_search.py` runs only when the documents don't have the answer.
+
+1. It sends the question to public search sites with `ddgs`, which needs no key. If they block the app, it uses Wikipedia's official search.
+2. It opens the top three pages, and the reranker picks the parts that fit the question.
+3. The LLM may only use those texts, and has to say which page each fact came from.
+
+If the search fails, the app says so and doesn't ask the LLM, so it can't make up an answer. Your document text is never sent to a search site, but the question is, also in Private mode.
 
 The interface is separate:
 

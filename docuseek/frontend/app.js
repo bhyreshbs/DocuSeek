@@ -164,8 +164,10 @@ uploader.box.querySelector('.up-retry').addEventListener('click', () => {
 
 /* ---------- Chat ---------- */
 const PAGE = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6M9 16h4"/></svg>';
+const GLOBE = '<svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/></svg>';
 const PLUS = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg>';
 const asked = new Set(), answered = new Set(); // ids already on the page
+const fromWeb = answer => !!answer?.sources.some(s => s.kind === 'web');
 const down = () => pick('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 'auto' : 'smooth' });
 
 function addQuestion(id, text) {
@@ -179,9 +181,9 @@ function addQuestion(id, text) {
 
 function addAnswer(turn) {
   answered.add(turn.id);
-  const { text, found, sources } = turn.answer, box = el('article', 'a'), say = el('p', 'say');
+  const { text, found, sources } = turn.answer, web = fromWeb(turn.answer), box = el('article', web ? 'a web' : 'a'), say = el('p', 'say');
   writeAnswer(say, text, sources);
-  if (found) box.append(el('span', 'badge', PAGE + 'From your documents'));
+  if (found) box.append(el('span', 'badge', web ? GLOBE + 'From the web' : PAGE + 'From your documents'));
   box.append(say);
   if (turn.note) {
     const note = el('p', 'backup');
@@ -231,14 +233,15 @@ function citation(source) {
   return button;
 }
 
-/* A PDF opens at the cited sentence, a table at the sheet that was used */
+/* A PDF opens at the cited sentence, a table at the sheet that was used, a web page in a new tab */
 function openSource(source, place = source.places?.[0]) {
+  if (source.kind === 'web') return open(source.url, '_blank', 'noopener,noreferrer'), true;
   const doc = state.documents.find(d => d.name === (place ?? source).file_name);
   if (doc) openDocument(doc.id, place ? { sheet: place.sheet } : { page: source.page, text: source.excerpt[1] });
   return !!doc;
 }
 
-const placeOf = s => s.kind === 'table' ? s.places.map(p => p.title).join(' and ') : `${s.file_name}, page ${s.page}`;
+const placeOf = s => s.kind === 'table' ? s.places.map(p => p.title).join(' and ') : s.kind === 'web' ? s.site : `${s.file_name}, page ${s.page}`;
 const sourceTitle = s => `[${s.number}] ${placeOf(s)}`;
 
 function sourceRow(source, open) {
@@ -252,11 +255,28 @@ function sourceRow(source, open) {
     const [before, key, after] = source.excerpt, mark = el('mark'), text = el('p');
     mark.textContent = key;
     text.append(before && before + ' ', mark, after && ' ' + after);
-    content.append(text, goTo(`Open page ${source.page}`, () => openSource(source)));
+    if (source.kind === 'web') content.append(...(source.title === source.site ? [] : [heading(source.title)]), text, webLink(source));
+    else content.append(text, goTo(`Open page ${source.page}`, () => openSource(source)));
   }
   button.onclick = () => button.setAttribute('aria-expanded', row.classList.toggle('open'));
   if (open) setTimeout(() => { button.click(); setTimeout(down, 380); }, 350);
   return row;
+}
+
+function heading(title) {
+  const line = el('p', 'title');
+  line.textContent = title;
+  return line;
+}
+
+/* A real link, so its address can be seen, copied and opened like any other */
+function webLink(source) {
+  const link = el('a', 'goto');
+  link.href = source.url; // web_search.py only lets http and https through
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = `Open ${source.site}`;
+  return link;
 }
 
 function goTo(label, open) {
@@ -287,7 +307,7 @@ function actions(turn) {
 function save(turn) {
   const details = s => s.kind === 'table'
     ? [s.sql, '', s.columns.join(' | '), ...s.rows.map(row => row.map((value, i) => show(value, s.columns[i])).join(' | '))].join('\n')
-    : s.excerpt.filter(Boolean).join(' ');
+    : [...(s.kind === 'web' ? [s.title, s.url] : []), s.excerpt.filter(Boolean).join(' ')].join('\n');
   const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${details(s)}`);
   const text = [`Question: ${turn.question}`, `Answer: ${turn.answer.text}`, 'Sources:', ...sources, turn.note || `Answered in ${turn.mode} mode by DocuSeek.`].join('\n\n');
   const link = el('a');
@@ -306,7 +326,8 @@ const asker = new Asker(pick('ask'), {
     asker.input.value = '';
     await asker.follow(() => {
       if (state.question?.id !== id) return null;
-      return { ...state.question, found: state.turns.find(t => t.id === id)?.answer.found };
+      const answer = state.turns.find(t => t.id === id)?.answer;
+      return { ...state.question, found: answer?.found, web: fromWeb(answer) };
     });
     drawTurns();
     if (typing) asker.input.focus({ preventScroll: true });
@@ -347,7 +368,7 @@ const HINT = {
 };
 const NOTE = {
   Cloud: 'Your question and the matching text or rows are sent to Google.',
-  Private: 'Your documents stay on this laptop. The first answer can take over a minute.',
+  Private: "Your documents stay on this laptop. A question they can't answer is searched online.",
 };
 
 function drawMode(mode = state.mode, problem = state.modeProblem) {

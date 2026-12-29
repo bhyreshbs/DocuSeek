@@ -140,6 +140,11 @@ class OllamaProvider:
         if config.OLLAMA_MODEL not in installed:
             raise LLMError(self._missing_model())
 
+    def load(self) -> None:
+        """Load the model without asking anything. This can take over a minute, so it is done before the first question."""
+        options = {"num_ctx": config.OLLAMA_NUM_CTX}  # must match generate(), or Ollama loads the model again
+        self._send("POST", "/api/generate", {"model": config.OLLAMA_MODEL, "keep_alive": config.OLLAMA_KEEP_ALIVE, "options": options})
+
     def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
         request = {
             "model": config.OLLAMA_MODEL,
