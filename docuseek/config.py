@@ -1,17 +1,20 @@
 """All settings in one place, so nothing is hardcoded in the other modules."""
 
 import os
+from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
-load_dotenv()
+ENV_FILE = Path(__file__).parent.parent / ".env"
 
 APP_NAME = "DocuSeek"
 
 # Cloud LLM
-GEMINI_MODEL = "gemini-3.8-flash"
+# Tried in this order. The second one is lighter, has its own free limit, and is often up when the first is overloaded.
+GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
 GEMINI_THINKING_LEVEL = "low"
-GEMINI_TIMEOUT_SECONDS = 45
+GEMINI_TIMEOUT_SECONDS = 20  # per model
+GEMINI_PAUSE_SECONDS = 300  # how long a model that failed is skipped
 
 # Private LLM, on this laptop. The first request also loads the model, which can take over a minute.
 OLLAMA_URL = "http://127.0.0.1:11434"
@@ -65,4 +68,5 @@ VIEWER_PAGE_WIDTH = 1400  # pixels, sharp enough to zoom in
 
 def get_key(name: str) -> str | None:
     """Return an API key from the environment or .env, or None if it is empty."""
-    return os.getenv(name, "").strip() or None
+    # .env is read every time, so a key added while the app is running works after a page refresh.
+    return (os.getenv(name) or dotenv_values(ENV_FILE).get(name) or "").strip() or None

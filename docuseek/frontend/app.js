@@ -183,6 +183,11 @@ function addAnswer(turn) {
   writeAnswer(say, text, sources);
   if (found) box.append(el('span', 'badge', PAGE + 'From your documents'));
   box.append(say);
+  if (turn.note) {
+    const note = el('p', 'backup');
+    note.textContent = turn.note;
+    box.append(note);
+  }
   for (const source of sources) {
     const chart = source.kind === 'table' && bars(source);
     if (chart) box.append(chart);
@@ -284,7 +289,7 @@ function save(turn) {
     ? [s.sql, '', s.columns.join(' | '), ...s.rows.map(row => row.map((value, i) => show(value, s.columns[i])).join(' | '))].join('\n')
     : s.excerpt.filter(Boolean).join(' ');
   const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${details(s)}`);
-  const text = [`Question: ${turn.question}`, `Answer: ${turn.answer.text}`, 'Sources:', ...sources, `Answered in ${turn.mode} mode by DocuSeek.`].join('\n\n');
+  const text = [`Question: ${turn.question}`, `Answer: ${turn.answer.text}`, 'Sources:', ...sources, turn.note || `Answered in ${turn.mode} mode by DocuSeek.`].join('\n\n');
   const link = el('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   link.download = 'docuseek-answer.txt';
@@ -337,7 +342,7 @@ function drawSuggestions() {
 
 /* ---------- Cloud or Private ---------- */
 const HINT = {
-  Cloud: 'Gemini writes the answers.',
+  Cloud: 'Gemini writes the answers. If it fails, the model on this laptop takes over.',
   Private: 'Answers are made on this laptop. Web searches still go online.',
 };
 const NOTE = {

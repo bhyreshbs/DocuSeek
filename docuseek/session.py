@@ -13,7 +13,7 @@ from pathlib import Path
 
 from docuseek import config
 from docuseek.indexing import get_embedder
-from docuseek.llm import CLOUD, PRIVATE, LLMError, get_provider
+from docuseek.llm import CLOUD, PRIVATE, LLMError, WithBackup, get_provider
 from docuseek.loaders import DocumentError
 from docuseek.pipeline import Document, Workspace
 from docuseek.progress import Cancelled
@@ -42,6 +42,7 @@ class Job:
     state: str = "running"  # running, done or error
     message: str = ""
     result: str = ""  # the new document's ID
+    notice: str = ""  # shown instead of the stage name while the question runs
     stages: dict[str, tuple[int, int]] = field(default_factory=dict)
     cancelled: bool = False
 
@@ -57,8 +58,9 @@ class Turn:
     id: int
     question: str
     answer: Answer
-    mode: str  # the mode that wrote the answer
+    mode: str  # the mode the user had picked
     problem: bool = False  # an error or a stopped question, which isn't part of the conversation
+    note: str = ""  # says when the backup model answered
 
 
 def history_for(mode: str, turns: list[Turn]) -> list[tuple[str, str]]:
@@ -225,11 +227,18 @@ class Session:
             return
         self.question = job = Job(number, text)
         mode, history = self.mode, history_for(self.mode, self.turns)
+        provider = get_provider(mode)
+        if mode == CLOUD:  # only in this direction: Private never falls back to the cloud
+
+            def on_backup() -> None:
+                job.notice = "Gemini failed. Using this laptop"
+
+            provider = WithBackup(provider, get_provider(PRIVATE), on_backup)
 
         def work() -> None:
             problem = True
             try:
-                answer = self.workspace.ask(get_provider(mode), text, history, job.report)
+                answer = self.workspace.ask(provider, text, history, job.report)
                 problem = False
             except Cancelled:
                 return
@@ -239,7 +248,8 @@ class Session:
                 logging.exception("Question failed")
                 answer = Answer(UNEXPECTED, found=False)
             if not job.cancelled:
-                self.turns.append(Turn(number, text, answer, mode, problem))
+                note = provider.note() if mode == CLOUD and not problem else ""
+                self.turns.append(Turn(number, text, answer, mode, problem, note))
                 job.state = "done"
 
         self._pool.submit(work)

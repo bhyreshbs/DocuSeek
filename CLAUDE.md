@@ -32,18 +32,23 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] Phase 2, Ollama: 0.40.26 installed with winget, `qwen3.5:4b-q4_K_M` downloaded and chosen (2B not needed or downloaded). Measured with thinking off and `num_ctx` 8192:
   - 12-15 tokens/s, 52% CPU / 48% GPU, 6-8 s per PDF answer when warm. The first request after loading took about 85 s, so warm the model up before a demo.
   - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7.
-- [x] Phase 3, LLM layer: Groq removed. `llm.py` has one interface with Gemini (default) and Ollama; prompts for PDF answers are in `answering.py`. Private mode tested with real answers. Gemini tested only against a local mock and with an invalid key: it still needs a real key.
+- [x] Phase 3, LLM layer: Groq removed. `llm.py` has one interface with Gemini (default) and Ollama; prompts for PDF answers are in `answering.py`. Private mode tested with real answers. Gemini was tested with a real key later (see below).
 - [x] Phase 4, PDF path and UI: `pipeline.py` has no UI code and reports progress through a callback `(stage, current, total)`. The user's own design (`docuseek-ui.html`, not committed) is the interface, run as a Streamlit custom component in `docuseek/frontend/`. Tested in a browser in Private mode only.
   - `session.py` runs work in background threads and describes the screen as data (`view()`); `ui.py` is a thin bridge. The page asks for updates while `busy` is true. Don't use `st.fragment` or `st.rerun` here: they reload the page's frame.
   - The design's "Buttons" demo page is left out. Tables need the design's bar chart and SQL source (`.bars`, `.src code` in `style.css`); web answers need its "From the web" badge.
   - UI additions the user asked for after the design: full-width layout with divider lines, a document viewer beside the sidebar, a start screen and more motion. `viewer.py` draws pages as images only when they scroll into view and finds the cited sentence; `frontend/viewer.js` shows them, `frontend/start.js` is the start screen. Every PyMuPDF call must hold `PDF_LOCK`.
-  - The user does not want to use a Gemini key (29 December 2026): without one the app starts in Private mode. Ask before Phase 7 whether to still test Cloud.
+  - Without a Gemini key the app starts in Private mode.
   - After changing a file in `frontend/`, raise the `?v=` number in `index.html`.
 - [x] Phase 5, CSV and Excel: tested with the private model on the samples and on a messy workbook it had not seen. Answers were compared with pandas.
   - `loaders.py` finds the table in the file, `columns.py` finds the column types (it never guesses; unclear columns stay text), `tables.py` is the DuckDB database with all SQL limits, `table_search.py` has the routing rule and the SQL prompt.
   - SQL safety: one SELECT, only the user's tables, a read-only transaction (needed because DuckDB counts `WITH d AS (DELETE ...) SELECT` as a SELECT), no file access, 10 s and 1 GB limits.
   - The small model makes silent mistakes, so the code helps it: column values in the prompt, "repeats" marks, a check for double counting in joins, two chances to correct a query, and earlier chat only for real follow-ups. Always compare totals with pandas when changing a prompt.
   - Table answers take two LLM calls, about 6 to 16 s in Private mode.
+- [x] Gemini as the main model, Ollama as the backup (the user's decision, 29 December 2026, after adding a key to `.env`):
+  - Cloud mode tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite`, then the laptop model. The answer says when the laptop model wrote it. Private never falls back to the cloud.
+  - A Gemini model that fails is skipped for 5 minutes (`GEMINI_PAUSE_SECONDS`), so its 20 s timeout isn't paid on every question.
+  - On 29 December 3.8 Flash gave only 503 errors and timeouts, and the answers I could trace came from 3.5 Flash-Lite. Test 3.8 Flash in Phase 7, and test both Cloud and Private.
+  - Tests never read the real `.env` (see `tests/conftest.py`).
 - [ ] Phase 6, web search: only a stub in `web_search.py`
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
@@ -55,8 +60,8 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 | Part | Choice |
 |---|---|
 | UI | Streamlit, showing the user's own HTML design as a custom component |
-| Cloud LLM (default only when a key is set) | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
-| Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private; never switch automatically |
+| Cloud LLM (default only when a key is set) | Gemini 3.8 Flash (`gemini-3.8-flash`), then 3.5 Flash-Lite, low thinking, through the Interactions API with `store=False` |
+| Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private. It is also the backup when Gemini fails; never switch from Private to Cloud |
 | PDF text | PyMuPDF |
 | Embeddings | `BAAI/bge-small-en-v1.5`, run locally |
 | Vector search | FAISS |

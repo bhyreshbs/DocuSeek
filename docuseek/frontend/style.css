@@ -190,6 +190,7 @@ aside{width:300px;padding:18px 20px;border-right:1px solid var(--line)}
 .big{height:46px;padding:0 20px;border-radius:14px;font-weight:500;font-size:15px}.big span{position:relative;z-index:2}
 
 /* Answers */
+.backup{margin:-10px 0 18px;font-size:14px;color:var(--mute)}
 .q{animation:ask calc(.45s*var(--slow)) var(--ease)}@keyframes ask{from{transform:translateY(28px) scale(.96);opacity:0}}
 .w{display:inline-block;max-width:100%;overflow-wrap:anywhere;animation:word calc(.5s*var(--slow)) var(--ease) backwards}@keyframes word{from{opacity:0;transform:translateY(7px);filter:blur(4px)}}
 .badge{animation:rise calc(.4s*var(--slow)) var(--ease)}

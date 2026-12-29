@@ -87,8 +87,11 @@ function bars(source) {
   if (!fits) return null;
   const top = Math.max(...rows.map(row => row[1])), box = el('div', 'bars');
   if (!top) return null;
+  // Sorted from the smallest up means the question was about the lowest, so highlight that one
+  const lowestFirst = rows.every((row, i) => !i || rows[i - 1][1] <= row[1]);
+  const answer = lowestFirst ? rows[0][1] : top;
   rows.forEach(([name, value], i) => {
-    const line = el('div', value === top ? 'top' : ''), label = el('span'), track = el('b'), bar = el('i'), number = el('span');
+    const line = el('div', value === answer ? 'top' : ''), label = el('span'), track = el('b'), bar = el('i'), number = el('span');
     label.textContent = label.title = name;
     number.textContent = show(value, columns[1]);
     bar.style.width = value / top * 100 + '%';

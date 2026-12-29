@@ -7,7 +7,7 @@ import pytest
 from pydantic import BaseModel
 
 from docuseek import config
-from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, ask_json, ask_text, get_provider
+from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, WithBackup, ask_json, ask_text, get_provider
 
 
 class Reply(BaseModel):
@@ -49,12 +49,12 @@ def test_gemini_missing_key(monkeypatch):
 
 @pytest.mark.parametrize("status, message", [
     (429, "free limit"), (400, "GEMINI_API_KEY"), (403, "GEMINI_API_KEY"), (404, "doesn't know the model"),
-    (503, "having problems"), (None, "internet connection"),
+    (503, "overloaded"), (500, "having problems"), (None, "internet connection"),
 ])
 def test_gemini_errors_are_clear_and_never_show_the_original_text(status, message):
     error = RuntimeError("secret-key-123")
     error.status_code = status
-    text = GeminiProvider._explain(error)
+    text = GeminiProvider._explain(error, "some-model")
     assert message in text
     assert "secret-key-123" not in text
 
@@ -91,3 +91,83 @@ def test_private_mode_only_talks_to_this_laptop():
     assert httpx.URL(config.OLLAMA_URL).host == "127.0.0.1"
     assert isinstance(get_provider(PRIVATE), OllamaProvider)
     assert isinstance(get_provider(CLOUD), GeminiProvider)
+
+
+class Fails:
+    mode = CLOUD
+    calls = 0
+
+    def generate(self, *args):
+        self.calls += 1
+        raise LLMError("Gemini's free limit has been reached. Wait a minute and try again.")
+
+
+def test_backup_takes_over_for_the_rest_of_the_question_and_says_so(llm):
+    main, switched = Fails(), []
+    provider = WithBackup(main, llm, lambda: switched.append(1))
+    llm.replies = ["one", "two"]
+    assert [provider.generate("", "a"), provider.generate("", "b")] == ["one", "two"]
+    assert main.calls == 1 and switched == [1]
+    assert provider.note() == "Gemini's free limit has been reached, so the model on this laptop answered."
+
+
+def test_backup_isnt_used_when_the_main_provider_works(llm):
+    backup = Fails()
+    provider = WithBackup(llm, backup)
+    llm.replies = ["fine"]
+    assert provider.generate("", "a") == "fine" and backup.calls == 0 and provider.note() == ""
+
+
+def test_both_providers_failing_explains_both():
+    with pytest.raises(LLMError, match="free limit.*didn't work either"):
+        WithBackup(Fails(), Fails()).generate("", "a")
+
+
+def test_key_added_while_running_is_found():
+    config.ENV_FILE.write_text("GEMINI_API_KEY=\n")
+    assert config.get_key("GEMINI_API_KEY") is None
+    config.ENV_FILE.write_text("GEMINI_API_KEY=abc\n")
+    assert config.get_key("GEMINI_API_KEY") == "abc"
+
+
+def gemini_with(monkeypatch, replies: dict[str, object]) -> tuple[GeminiProvider, list[str]]:
+    """A GeminiProvider whose models give a reply (text) or fail with a status (number), and a list of the calls."""
+    calls = []
+
+    def ask(self, client, model, *args):
+        calls.append(model)
+        if isinstance(replies[model], str):
+            return replies[model]
+        cause = RuntimeError()
+        cause.status_code = replies[model]
+        raise LLMError(f"{model} failed") from cause
+
+    monkeypatch.setenv("GEMINI_API_KEY", "a-key")
+    monkeypatch.setattr(config, "GEMINI_MODELS", ("best", "light"))
+    monkeypatch.setattr(GeminiProvider, "_ask", ask)
+    return GeminiProvider(), calls
+
+
+@pytest.mark.parametrize("status", [503, 429, 404, None])
+def test_next_gemini_model_answers_and_the_failed_one_is_skipped_for_a_while(monkeypatch, status):
+    gemini, calls = gemini_with(monkeypatch, {"best": status, "light": "hello"})
+    assert [gemini.generate("", "a"), gemini.generate("", "b")] == ["hello", "hello"]
+    assert calls == ["best", "light", "light"]
+    monkeypatch.setattr("docuseek.llm.time.monotonic", lambda: 10**9)  # much later
+    gemini.generate("", "c")
+    assert calls[3:] == ["best", "light"]
+
+
+def test_wrong_key_stops_at_once(monkeypatch):
+    gemini, calls = gemini_with(monkeypatch, {"best": 403, "light": "hello"})
+    with pytest.raises(LLMError, match="best failed"):
+        gemini.generate("", "a")
+    assert calls == ["best"]
+
+
+def test_when_every_gemini_model_fails_the_first_problem_is_reported(monkeypatch):
+    gemini, calls = gemini_with(monkeypatch, {"best": 429, "light": 503})
+    for _ in range(2):
+        with pytest.raises(LLMError, match="best failed"):
+            gemini.generate("", "a")
+    assert calls == ["best", "light"]  # the second time, both are still paused

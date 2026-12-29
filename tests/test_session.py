@@ -88,3 +88,27 @@ def test_starts_in_private_mode_without_a_gemini_key(monkeypatch, llm, key, mode
     monkeypatch.setenv("GEMINI_API_KEY", key)
     monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
     assert session_module.Session().view()["mode"] == mode
+
+
+@pytest.mark.parametrize("mode, answered", [(CLOUD, True), (PRIVATE, False)])
+def test_backup_only_works_from_cloud_to_private(monkeypatch, llm, mode, answered):
+    class Broken:
+        def __init__(self, mode):
+            self.mode = mode
+
+        def check(self):
+            pass
+
+        def generate(self, *args):
+            raise LLMError(f"{self.mode} failed. Try again.")
+
+    llm.replies = [{"answerable": True, "answer": "It is $55 [1].", "sources": [1]}]
+    monkeypatch.setattr(session_module, "get_provider", lambda asked: Broken(asked) if asked == mode else llm)
+    session = session_module.Session()
+    session.handle([{"n": 1, "type": "sample", "name": "bluepeak_handbook.pdf"}, {"n": 2, "type": "mode", "mode": mode}])
+    finish(session)
+    session.handle([{"n": 3, "type": "ask", "text": "What is the daily meal allowance?"}])
+    turn = finish(session)["turns"][0]
+    assert turn["answer"]["found"] == answered and turn["mode"] == mode
+    assert turn["note"] == ("Cloud failed, so the model on this laptop answered." if answered else "")
+    assert bool(llm.prompts) == answered  # a Private question never reaches the other provider

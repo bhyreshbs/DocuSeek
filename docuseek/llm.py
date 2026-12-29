@@ -1,9 +1,12 @@
 """One interface for all LLM calls, with two providers: Gemini (cloud) and Ollama (this laptop).
 
 The rest of the app only uses get_provider(), ask_text() and ask_json(), so it never needs to
-know which LLM is answering. Nothing here switches provider by itself.
+know which LLM is answering. WithBackup lets the laptop step in when Gemini fails. Nothing ever
+switches the other way, so a Private question is never sent to the cloud.
 """
 
+import time
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Protocol, TypeVar
 
@@ -37,16 +40,36 @@ class Provider(Protocol):
 
 
 class GeminiProvider:
-    """Google Gemini, through the Interactions API."""
+    """Google Gemini, through the Interactions API. If a model is overloaded or out of free requests, the next one is tried."""
 
     mode = CLOUD
+
+    def __init__(self) -> None:
+        self._paused: dict[str, tuple[float, LLMError]] = {}  # model -> when to try it again, and what went wrong
 
     def check(self) -> None:
         self._key()
 
     def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
+        client = _gemini_client(self._key())
+        problem: LLMError | None = None  # of the best model that failed
+        for model in config.GEMINI_MODELS:
+            until, last_problem = self._paused.get(model, (0, None))
+            if time.monotonic() < until:
+                problem = problem or last_problem
+                continue
+            try:
+                return self._ask(client, model, system, prompt, schema)
+            except LLMError as error:
+                if _status(error.__cause__) in (400, 401, 403):
+                    raise  # a problem with the key or the request, so another model won't help
+                self._paused[model] = (time.monotonic() + config.GEMINI_PAUSE_SECONDS, error)
+                problem = problem or error
+        raise problem
+
+    def _ask(self, client: genai.Client, model: str, system: str, prompt: str, schema: dict | None) -> str:
         request = {
-            "model": config.GEMINI_MODEL,
+            "model": model,
             "system_instruction": system,
             "input": prompt,
             "generation_config": {"thinking_level": config.GEMINI_THINKING_LEVEL},
@@ -54,11 +77,10 @@ class GeminiProvider:
         }
         if schema:
             request["response_format"] = {"type": "text", "mime_type": "application/json", "schema": schema}
-        client = _gemini_client(self._key())
         try:
             text = client.interactions.create(**request).output_text
         except Exception as error:  # the SDK's error classes for this API are private, so read the status instead
-            raise LLMError(self._explain(error)) from error
+            raise LLMError(self._explain(error, model)) from error
         if not text:
             raise LLMError("Gemini returned an empty answer. Try rephrasing the question.")
         return text
@@ -67,22 +89,31 @@ class GeminiProvider:
     def _key() -> str:
         key = config.get_key("GEMINI_API_KEY")
         if not key:
-            raise LLMError("No Gemini API key found. Add GEMINI_API_KEY to your .env file and restart the app, or use Private mode.")
+            raise LLMError("No Gemini API key found. Add GEMINI_API_KEY to your .env file and refresh the page, or use Private mode.")
         return key
 
     @staticmethod
-    def _explain(error: Exception) -> str:
+    def _explain(error: Exception, model: str) -> str:
         """Turn an SDK error into a clear message. It never includes the error text, which could hold private data."""
-        status = getattr(error, "status_code", None) or getattr(error, "code", None)
+        status = _status(error)
         if status == 429:
             return "Gemini's free limit has been reached. Wait a minute and try again, or switch to Private mode."
         if status in (400, 401, 403):
             return f"Gemini rejected the request (error {status}). Check that GEMINI_API_KEY in .env is correct."
         if status == 404:
-            return f"Gemini doesn't know the model {config.GEMINI_MODEL}. Check GEMINI_MODEL in config.py."
+            return f"Gemini doesn't know the model {model}. Check GEMINI_MODELS in config.py."
+        if status == 503:
+            return "Gemini is overloaded. Try again in a moment, or switch to Private mode."
         if status:
             return f"Gemini is having problems (error {status}). Try again in a moment, or switch to Private mode."
+        if "timeout" in type(error).__name__.lower():
+            return "Gemini took too long to answer. Try again in a moment, or switch to Private mode."
         return "Could not reach Gemini. Check your internet connection, or switch to Private mode."
+
+
+def _status(error: BaseException | None) -> int | None:
+    """Return the HTTP status of an SDK error, or None for connection problems."""
+    return getattr(error, "status_code", None) or getattr(error, "code", None)
 
 
 @lru_cache(maxsize=1)
@@ -146,6 +177,35 @@ class OllamaProvider:
     @staticmethod
     def _missing_model() -> str:
         return f"The private model isn't downloaded. Run this in a terminal: ollama pull {config.OLLAMA_MODEL}"
+
+
+class WithBackup:
+    """Use the main provider, and the backup for the rest of the question once the main one fails."""
+
+    def __init__(self, main: Provider, backup: Provider, on_backup: Callable[[], None] = lambda: None) -> None:
+        self.mode = main.mode
+        self.problem = ""  # why the backup was needed
+        self._main, self._backup, self._on_backup = main, backup, on_backup
+
+    def check(self) -> None:
+        self._main.check()
+
+    def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
+        if not self.problem:
+            try:
+                return self._main.generate(system, prompt, schema)
+            except LLMError as error:
+                self.problem = str(error)
+                self._on_backup()
+        try:
+            return self._backup.generate(system, prompt, schema)
+        except LLMError as error:
+            raise LLMError(f"{self.problem} The backup on this laptop didn't work either: {error}") from error
+
+    def note(self) -> str:
+        """Tell the user when the backup wrote the answer, and why."""
+        reason = self.problem.split(". ")[0].rstrip(".")
+        return f"{reason}, so the model on this laptop answered." if self.problem else ""
 
 
 @lru_cache(maxsize=None)

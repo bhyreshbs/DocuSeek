@@ -21,6 +21,8 @@ copy .env.example .env
 
 On macOS or Linux, use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`.
 
+Set up both if you can: when Gemini is overloaded or out of free requests, the model on your computer takes over and the answer says so. It never works the other way, so Private questions are never sent to Gemini.
+
 For Cloud mode, add your key to `.env`. Then check the setup. The first run downloads two small models.
 
 ```powershell
@@ -43,7 +45,7 @@ Click "Try the sample files" and ask "What is the daily meal allowance?" or "Whi
 2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
 3. `retrieval.py` searches both, merges the results and reranks them to the best five.
 4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
-5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar.
+5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar. Cloud mode tries two Gemini models before it uses Ollama.
 6. `router.py` chooses the PDFs, the tables or both, and runs these steps in order. `pipeline.py` offers the whole app as one class with no screen.
 
 Tables take a different path to the same answer step:
