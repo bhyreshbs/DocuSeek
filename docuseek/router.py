@@ -7,6 +7,7 @@ from docuseek import config
 from docuseek.answering import answer_from_evidence, answer_from_web, excerpt, group_digits, renumber
 from docuseek.indexing import DocumentIndex
 from docuseek.llm import Provider
+from docuseek.overview import is_about_files, is_overview, named_files, pick_passages, tables_query, without_names
 from docuseek.progress import OnProgress, ignore
 from docuseek.retrieval import Hit, search
 from docuseek.table_search import is_about_tables, search_tables
@@ -91,7 +92,7 @@ def search_text(question: str, history: list[tuple[str, str]]) -> str:
 
 
 def is_relevant(hits: list[Hit]) -> bool:
-    """False when even the best chunk is a clear miss, so no LLM call is needed."""
+    """False when even the best chunk probably doesn't fit, so tables are worth trying first."""
     return bool(hits) and hits[0].score >= config.RERANK_THRESHOLD
 
 
@@ -110,7 +111,12 @@ def answer_question(
     """
     history = history[-config.HISTORY_TURNS :]
     text = search_text(question, history)
-    found = _answer_from_documents(provider, question, text, index, database, tables, history, on_progress)
+    names = list(dict.fromkeys([*(chunk.file_name for chunk in (index.chunks if index else [])), *(table.file_name for table in tables)]))
+    if is_overview(question, names, follow_up=bool(history)):
+        return _describe_files(provider, question, names, index, database, tables, on_progress)
+    found = _answer_from_documents(provider, question, without_names(text, names), index, database, tables, history, on_progress)
+    if is_about_files(question, names):
+        return found  # the web knows nothing about the user's files
     return found if found.found else _answer_from_web(provider, question, text, history, on_progress)
 
 
@@ -127,13 +133,12 @@ def _answer_from_documents(
     """Search the PDFs, the tables or both, and check the evidence."""
     on_progress("searching", 0, 1)
     hits = search(index, text) if index else []
-    if not is_relevant(hits):
-        hits = []
+    relevant = is_relevant(hits)
 
     def query() -> Result | None:
         on_progress("querying", 0, 1)
         # Earlier questions can mislead a small model, so they are only included when this one refers back to them.
-        earlier = history if text != question else []
+        earlier = history if history and FOLLOW_UP.search(question) else []
         return search_tables(provider, question, database, tables, earlier)
 
     def answer(hits: list[Hit], result: Result | None) -> Answer:
@@ -142,20 +147,49 @@ def _answer_from_documents(
         on_progress("checking", 0, 1)
         return _write_answer(provider, question, hits, result, history)
 
-    if tables and (not hits or is_about_tables(text, tables)):
-        return answer(hits, query())
+    if tables and (not relevant or is_about_tables(text, tables)):
+        result = query()
+        return answer(hits if relevant or not result else [], result)
     found = answer(hits, None)
     if tables and not found.found:  # the PDFs only looked relevant, so try the tables too
         return answer([], query())
     return found
 
 
+def _describe_files(
+    provider: Provider,
+    question: str,
+    names: list[str],
+    index: DocumentIndex | None,
+    database: Database,
+    tables: list[Table],
+    on_progress: OnProgress,
+) -> Answer:
+    """Say what the files are about: the ones that the question names, or else all of them."""
+    on_progress("searching", 0, 1)
+    wanted = named_files(question, names) or names
+    chunks = [chunk for chunk in index.chunks if chunk.file_name in wanted] if index else []
+    hits = pick_passages(chunks, search(index, without_names(question, names)) if chunks else [])
+    tables = [table for table in tables if table.file_name in wanted]
+    result = None
+    if tables:
+        on_progress("querying", 0, 1)
+        result = database.query(tables_query(tables), tables)
+    on_progress("checking", 0, 1)
+    return _write_answer(provider, question, hits, result, [], overview=True)
+
+
 def _write_answer(
-    provider: Provider, question: str, hits: list[Hit], result: Result | None, history: list[tuple[str, str]]
+    provider: Provider,
+    question: str,
+    hits: list[Hit],
+    result: Result | None,
+    history: list[tuple[str, str]],
+    overview: bool = False,
 ) -> Answer:
     if result and not (history and FOLLOW_UP.search(question)):
         history = []
-    reply = answer_from_evidence(provider, question, hits, history, result)
+    reply = answer_from_evidence(provider, question, hits, history, result, overview)
     if not reply.answerable:
         return NOT_FOUND
     sources: list[Source | TableSource] = []

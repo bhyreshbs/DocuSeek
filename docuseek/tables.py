@@ -165,7 +165,7 @@ class Database:
         known = {table.name: table for table in tables}
         if not names or not names <= known.keys():
             raise SqlError(f"Use only these tables: {', '.join(known)}")
-        used = [known[name] for name in sorted(names)]
+        used = [table for name, table in known.items() if name in names]
         if hint := double_count_hint(sql, used):
             raise SqlError(hint)
         return used

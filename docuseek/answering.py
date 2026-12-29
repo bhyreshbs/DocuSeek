@@ -52,6 +52,13 @@ WEB_PROMPT = """You answer questions using only the numbered web results you are
 - Be short and direct, and answer in the language of the question. Write plain text without Markdown."""
 
 
+OVERVIEW_REMINDER = """
+
+The user wants to know what this is about. The passages were taken from the start to the end, so they are enough: set answerable to true.
+{files}
+Say what kind of document it is and what its main topics are, with passage numbers like [1]."""
+
+
 class EvidenceAnswer(BaseModel):
     """The JSON that the LLM must return."""
 
@@ -60,7 +67,7 @@ class EvidenceAnswer(BaseModel):
     sources: list[int] = Field(description="Numbers of the passages used")
 
 
-def build_prompt(question: str, hits: list[Hit], history: list[tuple[str, str]], result: Result | None = None) -> str:
+def build_prompt(question: str, hits: list[Hit], history: list[tuple[str, str]], result: Result | None = None, overview: bool = False) -> str:
     """Put the conversation, passages and question into clearly separated blocks."""
     # Escaping < and > stops a document from closing its own tag and posing as part of the prompt.
     turns = "\n".join(f"User: {escape(q, quote=False)}\nAssistant: {escape(a, quote=False)}" for q, a in history)
@@ -75,8 +82,18 @@ def build_prompt(question: str, hits: list[Hit], history: list[tuple[str, str]],
         f"<conversation>\n{turns or '(none)'}\n</conversation>\n\n"
         f"<passages>\n{passages}\n</passages>\n\n"
         f"<question>\n{escape(question, quote=False)}\n</question>"
-        + (TABLE_REMINDER if result else "")
+        + (_overview_reminder(hits, result) if overview else TABLE_REMINDER if result else "")
     )
+
+
+def _overview_reminder(hits: list[Hit], result: Result | None) -> str:
+    """Tell the LLM how many files there are, or it may take every passage for a separate file."""
+    names = dict.fromkeys([*(hit.chunk.file_name for hit in hits), *(table.file_name for table in (result.tables if result else []))])
+    if len(names) == 1:
+        files = "Everything above comes from one single document. Describe it as a whole in 2 to 4 sentences."
+    else:
+        files = f"There are {len(names)} files: {escape(', '.join(names), quote=False)}. Write one sentence for each file, starting with its name."
+    return OVERVIEW_REMINDER.format(files=files)
 
 
 def _describe_result(result: Result, number: int) -> str:
@@ -88,11 +105,16 @@ def _describe_result(result: Result, number: int) -> str:
 
 
 def answer_from_evidence(
-    provider: Provider, question: str, hits: list[Hit], history: list[tuple[str, str]], table: Result | None = None
+    provider: Provider,
+    question: str,
+    hits: list[Hit],
+    history: list[tuple[str, str]],
+    table: Result | None = None,
+    overview: bool = False,
 ) -> EvidenceAnswer:
     """Ask for an answer, then check that it cites passages that really exist. A table result is the last passage."""
     system = SYSTEM_PROMPT + TABLE_PROMPT if table else SYSTEM_PROMPT
-    reply = ask_json(provider, system, build_prompt(question, hits, history, table), EvidenceAnswer)
+    reply = ask_json(provider, system, build_prompt(question, hits, history, table, overview), EvidenceAnswer)
     return _checked(reply, len(hits) + bool(table))
 
 

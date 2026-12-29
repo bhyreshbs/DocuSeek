@@ -79,7 +79,11 @@ All settings are in `docuseek/config.py`.
 
 ### Rerank threshold
 
-The reranker gives raw scores, not 0 to 1. On the sample PDF, 15 answerable questions scored between -9.5 and 7.9, and 6 unrelated ones scored -10.3 or lower. The threshold is -10, so clear misses skip the LLM call. This is a small sample, so the LLM's own evidence check makes the final decision.
+The reranker gives raw scores, not 0 to 1. A low score doesn't prove that the answer is missing: "What is this document about?" scored -11.3 on a test file, about the same as an unrelated question. So the score only decides whether tables are tried first, and the LLM's evidence check decides whether the documents have the answer.
+
+### Questions about a whole file
+
+No passage says "this document is about...", so search can't answer that. `overview.py` recognises these questions and gives the LLM up to eight passages from the start to the end of the file, or the list of columns for tables. Questions about your own files are never sent to the web.
 
 ## Tests
 

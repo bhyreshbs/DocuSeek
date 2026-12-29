@@ -41,10 +41,11 @@ CANDIDATES = 20  # merged FAISS + BM25 results sent to the reranker
 TOP_K = 5  # chunks sent to the LLM
 RRF_K = 60  # standard constant for reciprocal rank fusion
 
-# The reranker gives raw scores, not 0-1. On the sample PDF, answerable questions scored
-# -9.5 or higher and unrelated ones -10.3 or lower. This only filters out clear misses;
-# the LLM evidence check decides the rest.
+# The reranker gives raw scores, not 0-1. Below this, passages probably don't fit, so tables are tried first.
+# Vague but fair questions can score this low too, so a low score never means "not in the documents":
+# the LLM evidence check decides that.
 RERANK_THRESHOLD = -10.0
+OVERVIEW_PASSAGES = 8  # for questions about a whole file, such as "What is this document about?"
 
 # Chat
 HISTORY_TURNS = 3  # earlier question/answer pairs shown to the LLM

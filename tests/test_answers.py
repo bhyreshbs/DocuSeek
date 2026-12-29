@@ -29,9 +29,11 @@ def test_answer_without_valid_evidence_is_not_shown(index, llm, reply):
     assert not answer_question(llm, LEAVE, index, Database(), [], []).found
 
 
-def test_unrelated_question_makes_no_llm_call(index, llm):
+def test_low_score_never_hides_the_documents_from_the_llm(index, llm):
+    """"What is this about?" scores as low as an unrelated question, so the LLM has to decide."""
+    llm.replies = [{"answerable": False, "answer": "", "sources": []}]
     assert not answer_question(llm, "Who won the 2022 World Cup?", index, Database(), [], []).found
-    assert llm.prompts == []
+    assert len(llm.prompts) == 1 and "<passage " in llm.prompts[0]
 
 
 def test_document_text_cannot_break_out_of_its_passage():

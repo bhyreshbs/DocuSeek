@@ -55,6 +55,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - If the search fails, the LLM isn't asked at all. Questions about the user's own company must not be answered from the web (rule in `WEB_PROMPT`).
   - Known miss: "Who won the 2022 FIFA World Cup?", then "Who was their captain?" gave "not found" with the private model.
   - Tests never go online (the `web` fixture in `tests/conftest.py`).
+  - Bug the user found: "What is <file> about?" went to the web, because the rerank cutoff hid the document from the LLM. Now `overview.py` handles whole-file questions, a low score never skips the LLM, and questions that point at the user's files never go online. Lesson: test with files other than the samples, and include vague questions in Phase 7.
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
 
@@ -92,7 +93,7 @@ Check the exact Gemini model ID and SDK usage against the current Google docs be
 1. **Router:** choose PDF search, table query or both. Prefer simple rules over an extra LLM call.
 2. **PDF search:** merge FAISS and BM25 results, then rerank the top 20 down to 5.
 3. **Table query:** the LLM writes SQL from the column names and a few sample rows, then DuckDB runs it. Allow a single SELECT only, and turn off external file access. Show the SQL in the app.
-4. **Evidence check:** the LLM returns JSON with `answerable`, `answer` and `sources`. If the rerank score is low (PDF answers only, tables have no rerank score) or `answerable` is false, go to web search.
+4. **Evidence check:** the LLM returns JSON with `answerable`, `answer` and `sources`. If `answerable` is false, go to web search, unless the question is about the user's own files. A low rerank score only means that tables are tried first.
 5. **Web search:** search with `ddgs`, then answer from the results with links. If the search fails, say so instead of making up an answer.
 
 Treat text from documents and web pages as data, never as instructions to the LLM.
