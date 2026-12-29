@@ -26,7 +26,20 @@ To submit:
 
 ## Status
 
-Setup and build step 1 (PDF path from upload to cited answer) are done. Not yet tested with a real Gemini key. Next: step 2, CSV and Excel with DuckDB.
+Working in 8 phases (this replaces the order in "Build order"). Stop after each phase until the user says "next".
+
+- [x] Phase 1, check: setup and the PDF path exist; 23 tests pass with a fake LLM. No `.env` yet, so no real LLM answer has been tested.
+- [ ] Phase 2, Ollama: install it (needs the user's yes), then test `qwen3.5:4b-q4_K_M`
+- [ ] Phase 3, LLM layer: remove Groq; Gemini and Ollama behind one interface; Cloud / Private switch
+- [ ] Phase 4, PDF path: built; still needs a progress callback and a pipeline that doesn't depend on the UI
+- [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
+- [ ] Phase 6, web search: only a stub in `web_search.py`
+- [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
+- [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
+
+Decided: Groq is being dropped for Ollama, so ignore Groq in the sections below until Phase 3 removes it.
+
+Windows note: Controlled Folder Access stops Python from writing inside `Documents`. Use uv to install packages, write files with the shell or editor, and don't change that setting.
 
 ## Stack
 
