@@ -35,7 +35,7 @@ python scripts/check_setup.py
 streamlit run app.py
 ```
 
-Upload `sample_data/bluepeak_handbook.pdf` and try "What is the daily meal allowance?". The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
+Click "Try the sample handbook" and ask "What is the daily meal allowance?". The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
 
 ## How it works
 
@@ -44,7 +44,15 @@ Upload `sample_data/bluepeak_handbook.pdf` and try "What is the daily meal allow
 3. `retrieval.py` searches both, merges the results and reranks them to the best five.
 4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
 5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar.
-6. `router.py` runs these steps in order, and `ui.py` shows the answer with its file and page.
+6. `router.py` runs these steps in order, and `pipeline.py` offers the whole app as one class with no screen.
+
+The interface is separate:
+
+- `frontend/` is the page: `widgets.js` draws the animated controls and `app.js` connects them to Python.
+- `session.py` runs the work in the background and describes the screen as plain data.
+- `ui.py` shows the page in Streamlit and passes messages between the two.
+
+The pipeline reports progress by calling a function with the stage, the current count and the total. The page shows each stage for at least 0.7 seconds, so small files don't flash past, but it never shows more progress than has really happened.
 
 All settings are in `docuseek/config.py`.
 
@@ -59,3 +67,5 @@ python -m pytest
 ```
 
 The tests use the real search models and a fake LLM, so they need no API key.
+
+The interface uses the [Geist](https://github.com/vercel/geist-font) font (SIL Open Font License), stored in `docuseek/frontend/fonts`, so the page loads nothing from the internet.

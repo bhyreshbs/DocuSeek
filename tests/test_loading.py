@@ -24,13 +24,13 @@ def test_sample_pdf_keeps_page_numbers_and_splits_ligatures():
 
 
 def test_scanned_pdf_gets_a_clear_message():
-    with pytest.raises(DocumentError, match="scanned"):
+    with pytest.raises(DocumentError, match="scan"):
         load_pdf(make_pdf(), "scan.pdf")
 
 
 @pytest.mark.parametrize("data", [b"", b"this is not a pdf"])
 def test_broken_pdf_gets_a_clear_message(data):
-    with pytest.raises(DocumentError, match="could not be opened"):
+    with pytest.raises(DocumentError, match="be opened"):
         load_pdf(data, "broken.pdf")
 
 

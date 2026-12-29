@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import pandas as pd
 import pymupdf
 
+from docuseek.progress import OnProgress, ignore
+
 
 class DocumentError(Exception):
     """A file problem, with a message that can be shown to the user."""
@@ -17,23 +19,26 @@ class Page:
     text: str
 
 
-def load_pdf(data: bytes, file_name: str) -> list[Page]:
-    """Return the pages that contain text."""
+def load_pdf(data: bytes, file_name: str, on_progress: OnProgress = ignore) -> list[Page]:
+    """Return the pages that contain text. Reports the "reading" stage, page by page."""
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
     except (pymupdf.FileDataError, pymupdf.EmptyFileError) as error:
-        raise DocumentError(f"{file_name} could not be opened. It may be damaged or not a real PDF.") from error
+        raise DocumentError("This file couldn't be opened. It may be damaged.") from error
 
     with doc:
         if doc.needs_pass:
-            raise DocumentError(f"{file_name} is password protected. Remove the password and upload it again.")
+            raise DocumentError("This PDF is locked. Remove its password first.")
         # Some PDFs store "fi" as one special character. Splitting it keeps keyword search working.
         flags = pymupdf.TEXTFLAGS_TEXT & ~pymupdf.TEXT_PRESERVE_LIGATURES
-        pages = [Page(file_name, i, page.get_text(flags=flags).strip()) for i, page in enumerate(doc, start=1)]
+        pages = []
+        for number, page in enumerate(doc, start=1):
+            pages.append(Page(file_name, number, page.get_text(flags=flags).strip()))
+            on_progress("reading", number, len(doc))
 
     pages = [page for page in pages if page.text]
     if not pages:
-        raise DocumentError(f"{file_name} has no readable text. It looks like a scanned PDF, which isn't supported yet.")
+        raise DocumentError("No text found. This PDF looks like a scan.")
     return pages
 
 

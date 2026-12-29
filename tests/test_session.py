@@ -1,0 +1,83 @@
+"""A browser session: events in, screen state out."""
+
+import base64
+import json
+import threading
+import time
+
+import pytest
+
+from docuseek import session as session_module
+from docuseek.llm import CLOUD, PRIVATE, LLMError
+from docuseek.router import Answer
+from docuseek.session import Session, Turn, history_for
+
+
+def finish(session: Session) -> dict:
+    end = time.time() + 30
+    while session.busy():
+        assert time.time() < end, "timed out"
+        time.sleep(0.02)
+    return session.view()
+
+
+@pytest.fixture
+def session(monkeypatch, llm):
+    llm.replies = [{"answerable": True, "answer": "It is $55 [1].", "sources": [1]}]
+    monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
+    return Session()
+
+
+def test_upload_then_question(session):
+    session.handle([{"n": 1, "type": "sample"}])
+    view = finish(session)
+    assert view["upload"]["state"] == "done"
+    assert view["documents"][0]["a"] == 5
+    session.handle([{"n": 2, "type": "ask", "text": "What is the daily meal allowance?"}])
+    view = finish(session)
+    turn = view["turns"][0]
+    assert turn["answer"]["found"] and turn["answer"]["sources"][0]["page"] == 3
+    assert list(view["question"]["stages"]) == ["searching", "checking"]
+    json.dumps(view)  # everything can be sent to the page
+
+
+def test_each_event_runs_once(session):
+    event = {"n": 5, "type": "ask", "text": "Hi?"}
+    session.handle([event])
+    assert finish(session)["ack"] == 5
+    session.handle([event])
+    assert len(finish(session)["turns"]) == 1
+
+
+def test_bad_upload_shows_the_reason(session):
+    session.handle([{"n": 1, "type": "upload", "name": "x.pdf", "data": base64.b64encode(b"nope").decode()}])
+    view = finish(session)
+    assert view["upload"]["state"] == "error" and "be opened" in view["upload"]["message"]
+
+
+def test_stop_shows_stopped_and_drops_the_late_answer(session, monkeypatch):
+    release = threading.Event()
+    monkeypatch.setattr(session.workspace, "ask", lambda *args: release.wait(10) and Answer("late", True))
+    session.handle([{"n": 1, "type": "ask", "text": "Hi?"}])
+    session.handle([{"n": 2, "type": "stop"}])
+    release.set()
+    time.sleep(0.1)
+    assert [t["answer"]["text"] for t in finish(session)["turns"]] == ["Stopped."]
+
+
+def test_llm_problem_is_shown_and_mode_never_changes_by_itself(session, monkeypatch):
+    def fail(*args):
+        raise LLMError("Ollama isn't running.")
+
+    monkeypatch.setattr(session.workspace, "ask", fail)
+    session.handle([{"n": 1, "type": "mode", "mode": PRIVATE}, {"n": 2, "type": "ask", "text": "Hi?"}])
+    view = finish(session)
+    assert view["turns"][0]["answer"]["text"] == "Ollama isn't running."
+    assert view["mode"] == PRIVATE
+
+
+def test_private_turns_and_problems_are_never_sent_to_the_cloud():
+    turns = [Turn(1, "q1", Answer("a1", True), CLOUD), Turn(2, "q2", Answer("secret", True), PRIVATE),
+             Turn(3, "q3", Answer("Stopped.", False), CLOUD, problem=True)]
+    assert history_for(CLOUD, turns) == [("q1", "a1")]
+    assert history_for(PRIVATE, turns) == [("q1", "a1"), ("q2", "secret")]

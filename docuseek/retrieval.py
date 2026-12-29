@@ -7,7 +7,7 @@ import numpy as np
 from sentence_transformers import CrossEncoder
 
 from docuseek import config
-from docuseek.indexing import Chunk, DocumentIndex, get_embedder, tokenize
+from docuseek.indexing import MODEL_LOCK, Chunk, DocumentIndex, get_embedder, tokenize
 
 
 @dataclass(frozen=True)
@@ -17,9 +17,14 @@ class Hit:
 
 
 @lru_cache(maxsize=1)
-def get_reranker() -> CrossEncoder:
-    """Load the reranker once per process."""
+def _load_reranker() -> CrossEncoder:
     return CrossEncoder(config.RERANKER_MODEL, device="cpu")
+
+
+def get_reranker() -> CrossEncoder:
+    """Return the reranker, loading it the first time."""
+    with MODEL_LOCK:
+        return _load_reranker()
 
 
 def vector_search(index: DocumentIndex, question: str) -> list[int]:

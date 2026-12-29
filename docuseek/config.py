@@ -25,6 +25,7 @@ OLLAMA_TIMEOUT_SECONDS = 300
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # The bge authors recommend this prefix on questions (not on document text).
 EMBEDDING_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+EMBEDDING_BATCH = 8  # chunks per step, so progress is reported often
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
 # Chunking, in embedding-model tokens. The reranker reads at most 512 tokens
@@ -47,6 +48,10 @@ HISTORY_TURNS = 3  # earlier question/answer pairs shown to the LLM
 
 # Web search
 WEB_RESULTS = 5
+
+
+# Uploads
+MAX_FILE_MB = 50
 
 
 def get_key(name: str) -> str | None:

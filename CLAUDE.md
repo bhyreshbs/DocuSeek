@@ -33,7 +33,10 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - 12-15 tokens/s, 52% CPU / 48% GPU, 6-8 s per PDF answer when warm. The first request after loading took about 85 s, so warm the model up before a demo.
   - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7.
 - [x] Phase 3, LLM layer: Groq removed. `llm.py` has one interface with Gemini (default) and Ollama; prompts for PDF answers are in `answering.py`. Private mode tested with real answers. Gemini tested only against a local mock and with an invalid key: it still needs a real key.
-- [ ] Phase 4, PDF path: built; still needs a progress callback and a pipeline that doesn't depend on the UI
+- [x] Phase 4, PDF path and UI: `pipeline.py` has no UI code and reports progress through a callback `(stage, current, total)`. The user's own design (`docuseek-ui.html`, not committed) is the interface, run as a Streamlit custom component in `docuseek/frontend/`. Tested in a browser in Private mode only.
+  - `session.py` runs work in background threads and describes the screen as data (`view()`); `ui.py` is a thin bridge. The page asks for updates while `busy` is true. Don't use `st.fragment` or `st.rerun` here: they reload the page's frame.
+  - The design's "Buttons" demo page is left out. Tables need the design's bar chart and SQL source (`.bars`, `.src code` in `style.css`); web answers need its "From the web" badge.
+  - After changing a file in `frontend/`, raise the `?v=` number in `index.html`.
 - [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
 - [ ] Phase 6, web search: only a stub in `web_search.py`
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
@@ -45,7 +48,7 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 
 | Part | Choice |
 |---|---|
-| UI | Streamlit |
+| UI | Streamlit, showing the user's own HTML design as a custom component |
 | Cloud LLM (default) | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
 | Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private; never switch automatically |
 | PDF text | PyMuPDF |

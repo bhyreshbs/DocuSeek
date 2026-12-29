@@ -4,9 +4,10 @@ import re
 from dataclasses import dataclass, field
 
 from docuseek import config
-from docuseek.answering import answer_from_passages
+from docuseek.answering import answer_from_passages, excerpt, renumber
 from docuseek.indexing import DocumentIndex
 from docuseek.llm import Provider
+from docuseek.progress import OnProgress, ignore
 from docuseek.retrieval import Hit, search
 
 FOLLOW_UP = re.compile(r"^(and|but|so|also|what about|how about|why)\b|\b(it|its|they|them|their|that|those|this|these)\b", re.I)
@@ -17,7 +18,7 @@ class Source:
     number: int  # matches [1], [2]... in the answer text
     file_name: str
     page: int
-    text: str
+    excerpt: tuple[str, str, str]  # text before the key sentence, the key sentence, text after
 
 
 @dataclass(frozen=True)
@@ -46,16 +47,25 @@ def is_relevant(hits: list[Hit]) -> bool:
 
 
 def answer_question(
-    provider: Provider, question: str, index: DocumentIndex, history: list[tuple[str, str]]
+    provider: Provider,
+    question: str,
+    index: DocumentIndex,
+    history: list[tuple[str, str]],
+    on_progress: OnProgress = ignore,
 ) -> Answer:
-    """Search the PDFs, check the evidence, and return a cited answer."""
+    """Search the PDFs, check the evidence, and return a cited answer. Reports "searching", then "checking"."""
+    on_progress("searching", 0, 1)
     history = history[-config.HISTORY_TURNS :]
     hits = search(index, search_text(question, history))
     if not is_relevant(hits):
         return NOT_FOUND
 
+    on_progress("checking", 0, 1)
     result = answer_from_passages(provider, question, hits, history)
     if not result.answerable:
         return NOT_FOUND
-    sources = [Source(n, hits[n - 1].chunk.file_name, hits[n - 1].chunk.page, hits[n - 1].chunk.text) for n in result.sources]
-    return Answer(result.answer, found=True, sources=sources)
+    chunks = [hits[n - 1].chunk for n in result.sources]
+    sources = [
+        Source(i, chunk.file_name, chunk.page, excerpt(chunk.text, result.answer)) for i, chunk in enumerate(chunks, start=1)
+    ]
+    return Answer(renumber(result.answer, result.sources), found=True, sources=sources)

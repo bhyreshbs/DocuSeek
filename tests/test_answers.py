@@ -15,7 +15,7 @@ def test_answer_has_the_right_citation(index, llm):
     answer = answer_question(llm, LEAVE, index, [])
     assert answer.found
     assert [(s.number, s.file_name, s.page) for s in answer.sources] == [(1, "bluepeak_handbook.pdf", 2)]
-    assert "24 days" in answer.sources[0].text
+    assert "24 days" in answer.sources[0].excerpt[1]
 
 
 @pytest.mark.parametrize("reply", [

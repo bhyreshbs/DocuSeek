@@ -102,12 +102,10 @@ class OllamaProvider:
 
     def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
         # trust_env=False ignores proxy settings, so requests always go straight to this laptop.
-        self._http = httpx.Client(
-            base_url=config.OLLAMA_URL, timeout=config.OLLAMA_TIMEOUT_SECONDS, trust_env=False, transport=transport
-        )
+        self._http = httpx.Client(base_url=config.OLLAMA_URL, trust_env=False, transport=transport)
 
     def check(self) -> None:
-        installed = [model["name"] for model in self._send("GET", "/api/tags").get("models", [])]
+        installed = [model["name"] for model in self._send("GET", "/api/tags", timeout=5).get("models", [])]
         if config.OLLAMA_MODEL not in installed:
             raise LLMError(self._missing_model())
 
@@ -127,10 +125,12 @@ class OllamaProvider:
             raise LLMError("The private model returned an empty answer. Try rephrasing the question.")
         return text
 
-    def _send(self, method: str, path: str, body: dict | None = None) -> dict:
+    def _send(
+        self, method: str, path: str, body: dict | None = None, timeout: float = config.OLLAMA_TIMEOUT_SECONDS
+    ) -> dict:
         """Call Ollama and turn its errors into clear messages."""
         try:
-            response = self._http.request(method, path, json=body)
+            response = self._http.request(method, path, json=body, timeout=timeout)
         except httpx.ConnectError as error:
             raise LLMError("Ollama isn't running. Open the Ollama app from the Start menu and try again.") from error
         except httpx.TimeoutException as error:
