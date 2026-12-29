@@ -49,6 +49,7 @@ Click "Try the sample handbook" and ask "What is the daily meal allowance?". The
 The interface is separate:
 
 - `frontend/` is the page: `widgets.js` draws the animated controls and `app.js` connects them to Python.
+- `viewer.py` draws PDF pages for the document viewer and finds the cited sentence on the page. Click a citation number to see it highlighted.
 - `session.py` runs the work in the background and describes the screen as plain data.
 - `ui.py` shows the page in Streamlit and passes messages between the two.
 

@@ -53,6 +53,9 @@ WEB_RESULTS = 5
 # Uploads
 MAX_FILE_MB = 50
 
+# Document viewer
+VIEWER_PAGE_WIDTH = 1400  # pixels, sharp enough to zoom in
+
 
 def get_key(name: str) -> str | None:
     """Return an API key from the environment or .env, or None if it is empty."""

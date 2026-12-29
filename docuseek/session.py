@@ -18,6 +18,7 @@ from docuseek.pipeline import Workspace
 from docuseek.progress import Cancelled
 from docuseek.retrieval import get_reranker
 from docuseek.router import Answer
+from docuseek.viewer import draw_page, find_text
 
 SAMPLE = Path(__file__).parent.parent / "sample_data" / "bluepeak_handbook.pdf"
 SAMPLE_QUESTIONS = [
@@ -69,6 +70,8 @@ class Session:
         self.upload: Job | None = None
         self.question: Job | None = None
         self.last_event = 0
+        self.viewer: dict | None = None  # the open document
+        self._images: list[dict] = []  # drawn pages the browser hasn't confirmed yet
         self._mode_problem = ""
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="docuseek")
         self._pool.submit(lambda: (get_embedder(), get_reranker()))  # load the models before they are needed
@@ -100,12 +103,18 @@ class Session:
             "upload": asdict(self.upload) if self.upload else None,
             "question": asdict(self.question) if self.question else None,
             "turns": [asdict(turn) for turn in self.turns],
+            "viewer": self.viewer,
+            "images": self._images,
         }
 
     # What the page sends
 
-    def handle(self, events: list[dict]) -> None:
-        """Run each new event once. The page repeats an event until view() confirms it with "ack"."""
+    def handle(self, events: list[dict], images_seen: int = 0) -> None:
+        """Run each new event once. The page repeats an event until view() confirms it with "ack".
+
+        Page images are large, so they are dropped as soon as the page says it has them.
+        """
+        self._images = [image for image in self._images if image["n"] > images_seen]
         for event in [event for event in events if event["n"] > self.last_event]:
             self.last_event = event["n"]
             match event["type"]:
@@ -121,12 +130,32 @@ class Session:
                     self.mode = event["mode"]
                     self._mode_problem = ""
                     self._check = self._pool.submit(self._check_mode, self.mode)
+                case "open":
+                    self._open(event)
+                case "pages":
+                    self._draw_pages(event)
                 case "remove":
                     self.workspace.remove(event["id"])
                 case "restore":
                     self.workspace.restore(event["id"])
                 case "forget":
                     self.workspace.forget(event["id"])
+
+    # Document viewer
+
+    def _open(self, event: dict) -> None:
+        """Open a document, if asked at a page and with a sentence to highlight."""
+        if document := self.workspace.documents.get(event["id"]):
+            page, text = event.get("page", 1), event.get("text", "")
+            boxes = find_text(document.data, page, text) if text else []
+            self.viewer = {"n": event["n"], "id": document.id, "sizes": document.sizes, "page": page, "boxes": boxes}
+
+    def _draw_pages(self, event: dict) -> None:
+        if document := self.workspace.documents.get(event["id"]):
+            for page in event["pages"][:4]:
+                if 1 <= page <= document.pages:
+                    image = draw_page(document.data, page)
+                    self._images.append({"n": event["n"], "id": document.id, "page": page, "src": image})
 
     # Background work
 

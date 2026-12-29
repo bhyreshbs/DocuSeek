@@ -15,7 +15,7 @@ class Liquid{
   constructor(host,{level=0,color='--doc',white=.62}={}){
     this.host=host;this.cv=el('canvas','liquid');this.cv.setAttribute('aria-hidden','true');host.prepend(this.cv);
     this.L=this.to=level;this.vL=0;this.name=color;this.white=white;this.t=Math.random()*9;this.wake();
-    const sized=new ResizeObserver(()=>this.wake());sized.observe(host)
+    const sized=new ResizeObserver(()=>this.wake());sized.observe(host);addEventListener('themechange',()=>this.wake())
   }
   wake(){if(!this.live){this.live=true;this.last=performance.now();requestAnimationFrame(this.tick)}}
   level(v){this.to=v;this.wake();return this} tint(n){this.name=n;this.wake();return this}
@@ -73,17 +73,16 @@ const SAY={pdf:{reading:(c,t)=>`Reading page ${c} of ${t}`,splitting:(c,t)=>`Spl
 
 /* ---------- Upload. follow() plays the real progress that Python reports ---------- */
 class Uploader{
-  constructor(box,{pick,drop}){
+  constructor(box,{pick}){
     this.box=box;
     box.innerHTML=`<canvas class="up-scene" aria-hidden="true"></canvas><button class="up-btn" type="button"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path class="plus" d="M12 10v6M9 13h6"/></svg><span>Add documents</span></button><div class="up-work"><p class="up-say" role="status"></p><p class="up-name"></p><button class="up-retry" type="button">Try another file</button></div>`;
     this.name=box.querySelector('.up-name');this.say=box.querySelector('.up-say');this.txt=box.querySelector('.up-btn span');
     this.liq=new Liquid(box,{level:1,white:.9});this.scene=new Scene(box.querySelector('.up-scene'),48,{top:66,foot:18});
     this.scene.surface=()=>box.clientHeight*(1-this.liq.L)-66;this.state('idle');
     box.querySelector('.up-btn').onclick=pick;box.querySelector('.up-retry').onclick=()=>this.reset();
-    box.ondragover=e=>{e.preventDefault();if(this.is('idle')){this.state('drag');this.txt.textContent='Let go to add'}};
-    box.ondragleave=e=>{if(!box.contains(e.relatedTarget)&&this.is('drag'))this.reset()};
-    box.ondrop=e=>{e.preventDefault();if(this.is('drag'))this.reset();drop([...e.dataTransfer.files])}
   }
+  /* Files are being dragged over the window */
+  drag(on){if(on&&this.is('idle')){this.state('drag');this.txt.textContent='Let go to add'}else if(!on&&this.is('drag'))this.reset()}
   is(s){return this.box.dataset.state===s} state(s){this.box.dataset.state=s} busy(){return this.is('work')||this.is('ready')}
   reset(){this.state('idle');this.liq.tint('--doc').level(1);this.txt.textContent='Add documents';this.stage=null;this.scene.stop();const c=this.scene.cv;c.width=c.width}
   open(file){this.file=file;this.kind=file.kind==='PDF'?'pdf':'table';this.stage=null;this.name.textContent=file.name;this.say.textContent='Opening the file';this.state('work');this.liq.level(0)}

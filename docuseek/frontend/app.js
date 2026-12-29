@@ -4,12 +4,14 @@
    text, never as HTML, so a document can't inject code into the page. */
 
 let state = null;
+const small = matchMedia('(max-width: 820px)'), medium = matchMedia('(min-width: 821px) and (max-width: 1240px)');
 const pick = id => document.getElementById(id);
 
 /* ---------- Talking to Streamlit ---------- */
 const post = (type, data) => parent.postMessage({ isStreamlitMessage: true, type, ...data }, '*');
 const UPDATE_MS = 200;      // how often to ask for progress while something is running
 let waiting = [];          // events Python hasn't confirmed yet
+let imagesSeen = 0;        // the last page images received, so Python can drop them
 let lastEvent = Date.now(); // event numbers only go up, even after a reload
 
 function send(type, data = {}) {
@@ -21,35 +23,40 @@ function send(type, data = {}) {
 
 /* Every message makes Python handle the waiting events and send back the newest state */
 function sync() {
-  post('streamlit:setComponentValue', { value: { events: waiting, time: performance.now() }, dataType: 'json' });
+  post('streamlit:setComponentValue', { value: { events: waiting, imagesSeen, time: performance.now() }, dataType: 'json' });
 }
 setInterval(() => { if (state?.busy && !waiting.length) sync(); }, UPDATE_MS);
 
 addEventListener('message', event => {
   if (event.source !== parent || event.data.type !== 'streamlit:render') return;
   state = event.data.args.state;
-  const left = waiting.filter(e => e.n > state.ack);
-  if (left.length < waiting.length) {
-    waiting = left;
-    sync(); // forget confirmed events, so an uploaded file isn't sent again
-  }
+  const left = waiting.filter(e => e.n > state.ack), confirmed = left.length < waiting.length;
+  waiting = left;
+  const newImages = drawViewer();
+  imagesSeen = Math.max(imagesSeen, ...state.images.map(image => image.n));
+  if (confirmed || newImages) sync(); // forget confirmed events, so an uploaded file isn't sent again
   draw();
 });
 
 /* ---------- Documents ---------- */
 const rows = new Map(); // document id -> its list item
+const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const about = d => d.kind === 'PDF'
   ? `${d.a} ${d.a === 1 ? 'page' : 'pages'}, ${d.b} ${d.b === 1 ? 'passage' : 'passages'}`
   : `${d.b} rows, ${d.a} columns`;
 
 function addRow(doc, fresh, before) {
   const li = el('li', fresh ? 'in' : ''), paper = el('div', 'paper', '<span class="t"><b></b><small></small></span>');
-  const del = el('button', 'del fill', BIN), small = paper.querySelector('small');
+  const del = el('button', 'del fill', BIN), small = paper.querySelector('small'), open = el('button', 'icon open', EYE);
   paper.querySelector('b').textContent = paper.title = doc.name;
   small.textContent = about(doc);
   del.type = 'button';
   del.setAttribute('aria-label', 'Hold to delete ' + doc.name);
-  li.append(paper, del);
+  open.type = 'button';
+  open.title = 'Open';
+  open.setAttribute('aria-label', 'Open ' + doc.name);
+  open.onclick = paper.onclick = () => viewer.id === doc.id ? showViewer(false) : openDocument(doc.id);
+  li.append(paper, open, del);
   before ? before.replaceWith(li) : fresh ? pick('docs').prepend(li) : pick('docs').append(li);
   rows.set(doc.id, li);
 
@@ -62,6 +69,7 @@ function addRow(doc, fresh, before) {
     },
     done() {
       rows.delete(doc.id);
+      if (viewer.id === doc.id) showViewer(false);
       send('remove', { id: doc.id });
       li.innerHTML = '<div class="undo"><span></span><button type="button">Undo</button><i></i></div>';
       li.querySelector('span').textContent = doc.name + ' deleted';
@@ -90,17 +98,21 @@ function drawDocuments() {
     for (const doc of state.documents) if (!rows.has(doc.id) && doc.id !== hidden) addRow(doc, true);
   }
   drawEmpty();
-  pick('sample').hidden = state.hasSample;
+  markOpenRow();
+  pick('sample').hidden = state.hasSample || (!small.matches && !pick('start').hidden); // the start screen has this button too
 }
 
 /* ---------- Uploads: one at a time, the rest wait in a queue ---------- */
 const queue = [];
 let uploading = 0; // the event number of the current upload
-const uploader = new Uploader(pick('up'), { pick: () => pick('file').click(), drop: addFiles });
+const uploader = new Uploader(pick('up'), { pick: () => pick('file').click() });
 const kindOf = name => name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'TABLE';
 
 function addFiles(files) {
+  if (!files.length) return;
   queue.push(...files);
+  if (small.matches) go('documents'); // show the progress, wherever the files came from
+  else setSidebar(true);
   nextUpload();
 }
 
@@ -129,7 +141,23 @@ const toBase64 = file => new Promise((resolve, reject) => {
 });
 
 pick('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-pick('sample').onclick = () => addFiles([{ name: 'bluepeak_handbook.pdf', size: 0, sample: true }]);
+pick('sample').onclick = pick('startsample').onclick = () => addFiles([{ name: 'bluepeak_handbook.pdf', size: 0, sample: true }]);
+pick('startadd').onclick = () => pick('file').click();
+
+/* Files can be dropped anywhere in the window */
+const hasFiles = e => e.dataTransfer?.types.includes('Files');
+function dragging(on) {
+  document.body.classList.toggle('dragging', on);
+  uploader.drag(on);
+}
+addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); dragging(true); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) dragging(false); });
+addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragging(false);
+  addFiles([...e.dataTransfer.files]);
+});
 uploader.box.querySelector('.up-retry').addEventListener('click', () => {
   queue.length ? nextUpload() : pick('file').click();
 });
@@ -142,7 +170,7 @@ const down = () => pick('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 
 
 function addQuestion(id, text) {
   asked.add(id);
-  pick('hello').hidden = true;
+  leaveStart();
   const bubble = el('div', 'q');
   bubble.textContent = text;
   pick('thread').append(bubble);
@@ -152,24 +180,64 @@ function addQuestion(id, text) {
 function addAnswer(turn) {
   answered.add(turn.id);
   const { text, found, sources } = turn.answer, box = el('article', 'a'), say = el('p', 'say');
-  say.textContent = text;
+  writeAnswer(say, text, sources);
   if (found) box.append(el('span', 'badge', PAGE + 'From your documents'));
   box.append(say);
   if (sources.length) {
     const list = el('div', 'row');
-    sources.forEach((source, i) => list.append(sourceRow(source, i === 0)));
+    sources.forEach((source, i) => {
+      const row = sourceRow(source, i === 0);
+      row.style.setProperty('--i', i);
+      list.append(row);
+    });
     box.append(list, actions(turn));
   }
   pick('thread').append(box);
   down();
 }
 
+/* The answer appears word by word, and each [1] becomes a button that opens its source */
+function writeAnswer(say, text, sources) {
+  const words = text.split(/(\s+)/).filter(Boolean), delay = Math.min(22, 900 / words.length);
+  words.forEach((word, i) => {
+    if (/^\s+$/.test(word)) return say.append(word);
+    const box = el('span', 'w');
+    box.style.animationDelay = i * delay + 'ms';
+    for (const part of word.split(/(\[\d+\])/).filter(Boolean)) { // "[1]." stays in one box, so the full stop can't wrap alone
+      const source = sources.find(s => part === `[${s.number}]`);
+      if (source) box.classList.add('has-cite');
+      box.append(source ? citation(source) : part);
+    }
+    say.append(box);
+  });
+}
+
+function citation(source) {
+  const button = el('button', 'cite');
+  button.type = 'button';
+  button.textContent = source.number;
+  button.title = `${source.file_name}, page ${source.page}`;
+  button.setAttribute('aria-label', `Open source ${source.number}: ${button.title}`);
+  button.onclick = () => openSource(source);
+  return button;
+}
+
+function openSource(source) {
+  const doc = state.documents.find(d => d.name === source.file_name);
+  if (doc) openDocument(doc.id, source.page, source.excerpt[1]);
+  return !!doc;
+}
+
 const sourceTitle = s => `[${s.number}] ${s.file_name}, page ${s.page}`;
 
 function sourceRow(source, open) {
-  const row = el('div', 'src', `<button type="button" aria-expanded="false">${PLUS}<span></span></button><div><div><p></p></div></div>`);
+  const row = el('div', 'src', `<button type="button" aria-expanded="false">${PLUS}<span><i class="cite"></i></span></button><div><div><p></p><button type="button" class="goto"></button></div></div>`);
   const button = row.firstChild, [before, key, after] = source.excerpt, mark = el('mark');
-  button.querySelector('span').textContent = sourceTitle(source);
+  button.querySelector('.cite').textContent = source.number;
+  button.querySelector('span').append(`${source.file_name}, page ${source.page}`);
+  const goto = row.querySelector('.goto');
+  goto.textContent = `Open page ${source.page}`;
+  goto.onclick = () => { if (!openSource(source)) goto.textContent = 'This document was deleted'; };
   mark.textContent = key;
   row.querySelector('p').append(before && before + ' ', mark, after && ' ' + after);
   button.onclick = () => button.setAttribute('aria-expanded', row.classList.toggle('open'));
@@ -232,8 +300,9 @@ function drawSuggestions() {
   const row = pick('try'), key = state.suggestions.join('\n');
   if (row.dataset.key === key) return;
   row.dataset.key = key;
-  row.replaceChildren(...state.suggestions.map(text => {
+  row.replaceChildren(...state.suggestions.map((text, i) => {
     const button = el('button');
+    button.style.setProperty('--i', i);
     button.type = 'button';
     button.textContent = text;
     button.onclick = () => {
@@ -272,7 +341,32 @@ pick('mode').onclick = e => {
   drawMode(mode, ''); // move the switch at once; Python confirms it a moment later
 };
 
+/* ---------- Start screen ---------- */
+for (const id of ['startadd', 'startsample']) new Liquid(pick(id), { level: id === 'startadd' ? 1 : 0 });
+const START = [
+  ['Ask your documents anything', 'Add a PDF and get answers that point to the exact page.'],
+  ['What do you want to know?', 'Ask a question below, or open a document to read it.'],
+];
+
+function drawStart() {
+  const [head, text] = START[state.documents.length ? 1 : 0];
+  if (pick('starthead').textContent !== head) {
+    pick('starthead').textContent = head;
+    pick('starttext').textContent = text;
+    if (!calm.matches) for (const id of ['starthead', 'starttext']) pick(id).animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 450, easing: 'ease-out' });
+  }
+  pick('startacts').hidden = state.documents.length > 0;
+}
+
+function leaveStart() {
+  if (pick('start').hidden) return;
+  pick('start').hidden = true;
+  stopStart();
+}
+playStart();
+
 function draw() {
+  drawStart();
   drawDocuments();
   drawTurns();
   drawSuggestions();
@@ -298,19 +392,41 @@ function setSidebar(open) {
   document.body.classList.toggle('closed', !open);
   pick('side').setAttribute('aria-expanded', open);
   pick('side').setAttribute('aria-label', open ? 'Close the sidebar' : 'Open the sidebar');
-  remember.set('sidebar', open ? 'open' : 'closed');
 }
+const sidebarOpen = () => !document.body.classList.contains('closed');
 setSidebar(remember.get('sidebar') !== 'closed');
-pick('side').onclick = () => setSidebar(document.body.classList.contains('closed'));
+pick('side').onclick = () => {
+  folded = false;
+  setSidebar(!sidebarOpen());
+  remember.set('sidebar', sidebarOpen() ? 'open' : 'closed');
+};
+
+/* On medium screens the sidebar folds away while a document is open, and comes back afterwards */
+let folded = false;
+function makeRoom(viewing) {
+  if (viewing && medium.matches && sidebarOpen()) { folded = true; setSidebar(false); }
+  if (!viewing && folded) { folded = false; setSidebar(true); }
+}
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : dark.matches;
 const paint = () => document.body.classList.toggle('night', isDark());
 if (remember.get('theme')) root.dataset.theme = remember.get('theme');
 pick('theme').onclick = () => {
-  root.dataset.theme = isDark() ? 'light' : 'dark';
-  remember.set('theme', root.dataset.theme);
-  paint();
+  const change = () => {
+    root.dataset.theme = isDark() ? 'light' : 'dark';
+    remember.set('theme', root.dataset.theme);
+    paint();
+    dispatchEvent(new Event('themechange'));
+  };
+  if (!document.startViewTransition || calm.matches) return change();
+  // The new theme grows out of the button as a circle
+  const { left, top, width, height } = pick('theme').getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+  const size = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(change).ready.then(() => root.animate(
+    { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${size}px at ${x}px ${y}px)`] },
+    { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' },
+  )).catch(() => {});
 };
 dark.onchange = paint;
 paint();

@@ -5,6 +5,7 @@ A UI only needs this class. Progress comes back through callbacks (see progress.
 
 import hashlib
 from dataclasses import dataclass
+from pathlib import PurePath
 
 from docuseek import config
 from docuseek.indexing import DocumentIndex, EmbeddedFile, build_index, embed_file
@@ -12,6 +13,7 @@ from docuseek.llm import Provider
 from docuseek.loaders import DocumentError, load_pdf
 from docuseek.progress import OnProgress, ignore
 from docuseek.router import Answer, answer_question
+from docuseek.viewer import page_sizes
 
 
 @dataclass(frozen=True)
@@ -20,6 +22,8 @@ class Document:
     name: str
     pages: int
     content: EmbeddedFile
+    data: bytes  # the original file, for the viewer
+    sizes: list[tuple[float, float]]  # width and height of every page
 
 
 class Workspace:
@@ -37,14 +41,24 @@ class Workspace:
         if not name.lower().endswith(".pdf"):
             raise DocumentError("Only PDFs work for now. CSV and Excel come next.")
         # The ID comes from the content, so the same file is never indexed twice.
-        doc_id = hashlib.sha256(name.encode() + b"\0" + data).hexdigest()[:16]
+        doc_id = hashlib.sha256(data).hexdigest()[:16]
         if doc_id in self.documents:
             raise DocumentError("This file is already in your documents.")
 
+        name = self._unique_name(name)
         pages = load_pdf(data, name, on_progress)
-        document = Document(doc_id, name, len(pages), embed_file(pages, on_progress))
+        sizes = page_sizes(data)
+        document = Document(doc_id, name, len(sizes), embed_file(pages, on_progress), data, sizes)
         self.documents[doc_id] = document
         return document
+
+    def _unique_name(self, name: str) -> str:
+        """Number a second file with the same name, so that a citation always points to one file."""
+        taken = {document.name for document in (*self.documents.values(), *self._removed.values())}
+        path, number, result = PurePath(name), 2, name
+        while result in taken:
+            result, number = f"{path.stem} ({number}){path.suffix}", number + 1
+        return result
 
     def remove(self, doc_id: str) -> None:
         """Stop using a document. restore() can bring it back until forget() is called."""

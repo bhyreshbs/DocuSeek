@@ -36,6 +36,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] Phase 4, PDF path and UI: `pipeline.py` has no UI code and reports progress through a callback `(stage, current, total)`. The user's own design (`docuseek-ui.html`, not committed) is the interface, run as a Streamlit custom component in `docuseek/frontend/`. Tested in a browser in Private mode only.
   - `session.py` runs work in background threads and describes the screen as data (`view()`); `ui.py` is a thin bridge. The page asks for updates while `busy` is true. Don't use `st.fragment` or `st.rerun` here: they reload the page's frame.
   - The design's "Buttons" demo page is left out. Tables need the design's bar chart and SQL source (`.bars`, `.src code` in `style.css`); web answers need its "From the web" badge.
+  - UI additions the user asked for after the design: full-width layout with divider lines, a document viewer beside the sidebar, a start screen and more motion. `viewer.py` draws pages as images only when they scroll into view and finds the cited sentence; `frontend/viewer.js` shows them, `frontend/start.js` is the start screen. Every PyMuPDF call must hold `PDF_LOCK`.
   - After changing a file in `frontend/`, raise the `?v=` number in `index.html`.
 - [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
 - [ ] Phase 6, web search: only a stub in `web_search.py`
