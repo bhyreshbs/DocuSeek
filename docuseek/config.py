@@ -30,8 +30,10 @@ CANDIDATES = 20  # merged FAISS + BM25 results sent to the reranker
 TOP_K = 5  # chunks sent to the LLM
 RRF_K = 60  # standard constant for reciprocal rank fusion
 
-# The reranker gives raw scores, not 0-1. See README for how this was chosen.
-RERANK_THRESHOLD = 0.0
+# The reranker gives raw scores, not 0-1. On the sample PDF, answerable questions scored
+# -9.5 or higher and unrelated ones -10.3 or lower. This only filters out clear misses;
+# the LLM evidence check decides the rest.
+RERANK_THRESHOLD = -10.0
 
 # Chat
 HISTORY_TURNS = 3  # earlier question/answer pairs shown to the LLM

@@ -1,0 +1,57 @@
+# DocuSeek
+
+Ask questions about your documents and get answers with sources.
+
+**Working now:** PDF upload, search and cited answers.
+**Coming next:** CSV and Excel questions, web search when the documents have no answer, and a backup LLM.
+
+## Setup
+
+You need Python 3.12 and a free [Gemini API key](https://aistudio.google.com/apikey). The [Groq key](https://console.groq.com/keys) is for the backup LLM, which isn't built yet.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+On macOS or Linux, use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`.
+
+Add your keys to `.env`, then check the setup. The first run downloads two small models.
+
+```powershell
+python scripts/check_setup.py
+```
+
+**Windows:** if you get "file not found" errors while installing, Controlled Folder Access may be stopping Python from writing inside `Documents`. Move the project to another folder, or allow Python in Windows Security.
+
+## Run
+
+```powershell
+streamlit run app.py
+```
+
+Upload `sample_data/bluepeak_handbook.pdf` and try "What is the daily meal allowance?". The sample files are made up. Don't upload private files: Google can use free-tier data to improve its products.
+
+## How it works
+
+1. `loaders.py` reads the text of each PDF page.
+2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
+3. `retrieval.py` searches both, merges the results and reranks them to the best five.
+4. `llm.py` asks Gemini to answer from those chunks only, and to say if they don't contain the answer.
+5. `router.py` runs these steps in order, and `ui.py` shows the answer with its file and page.
+
+All settings are in `docuseek/config.py`.
+
+### Rerank threshold
+
+The reranker gives raw scores, not 0 to 1. On the sample PDF, 15 answerable questions scored between -9.5 and 7.9, and 6 unrelated ones scored -10.3 or lower. The threshold is -10, so clear misses skip the LLM call. This is a small sample, so the LLM's own evidence check makes the final decision.
+
+## Tests
+
+```powershell
+python -m pytest
+```
+
+The tests use the real search models and a fake LLM, so they need no API key.

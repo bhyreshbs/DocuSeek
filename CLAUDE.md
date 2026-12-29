@@ -26,7 +26,7 @@ To submit:
 
 ## Status
 
-Setup done. Next: build step 1.
+Setup and build step 1 (PDF path from upload to cited answer) are done. Not yet tested with a real Gemini key. Next: step 2, CSV and Excel with DuckDB.
 
 ## Stack
 
