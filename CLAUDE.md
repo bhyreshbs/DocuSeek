@@ -37,6 +37,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - `session.py` runs work in background threads and describes the screen as data (`view()`); `ui.py` is a thin bridge. The page asks for updates while `busy` is true. Don't use `st.fragment` or `st.rerun` here: they reload the page's frame.
   - The design's "Buttons" demo page is left out. Tables need the design's bar chart and SQL source (`.bars`, `.src code` in `style.css`); web answers need its "From the web" badge.
   - UI additions the user asked for after the design: full-width layout with divider lines, a document viewer beside the sidebar, a start screen and more motion. `viewer.py` draws pages as images only when they scroll into view and finds the cited sentence; `frontend/viewer.js` shows them, `frontend/start.js` is the start screen. Every PyMuPDF call must hold `PDF_LOCK`.
+  - The user does not want to use a Gemini key (29 December 2026): without one the app starts in Private mode. Ask before Phase 7 whether to still test Cloud.
   - After changing a file in `frontend/`, raise the `?v=` number in `index.html`.
 - [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
 - [ ] Phase 6, web search: only a stub in `web_search.py`
@@ -50,7 +51,7 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 | Part | Choice |
 |---|---|
 | UI | Streamlit, showing the user's own HTML design as a custom component |
-| Cloud LLM (default) | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
+| Cloud LLM (default only when a key is set) | Gemini 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
 | Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private; never switch automatically |
 | PDF text | PyMuPDF |
 | Embeddings | `BAAI/bge-small-en-v1.5`, run locally |

@@ -65,7 +65,7 @@ def history_for(mode: str, turns: list[Turn]) -> list[tuple[str, str]]:
 class Session:
     def __init__(self) -> None:
         self.workspace = Workspace()
-        self.mode = CLOUD
+        self.mode = CLOUD if config.get_key("GEMINI_API_KEY") else PRIVATE  # without a key, start with Ollama
         self.turns: list[Turn] = []
         self.upload: Job | None = None
         self.question: Job | None = None

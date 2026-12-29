@@ -81,3 +81,10 @@ def test_private_turns_and_problems_are_never_sent_to_the_cloud():
              Turn(3, "q3", Answer("Stopped.", False), CLOUD, problem=True)]
     assert history_for(CLOUD, turns) == [("q1", "a1")]
     assert history_for(PRIVATE, turns) == [("q1", "a1"), ("q2", "secret")]
+
+
+@pytest.mark.parametrize("key, mode", [("", PRIVATE), ("a-key", CLOUD)])
+def test_starts_in_private_mode_without_a_gemini_key(monkeypatch, llm, key, mode):
+    monkeypatch.setenv("GEMINI_API_KEY", key)
+    monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
+    assert session_module.Session().view()["mode"] == mode

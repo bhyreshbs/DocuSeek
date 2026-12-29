@@ -10,7 +10,7 @@ Ask questions about your documents and get answers with sources.
 You need Python 3.12 and at least one of these:
 
 - **Cloud mode:** a free [Gemini API key](https://aistudio.google.com/apikey).
-- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer.
+- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer. The app starts in this mode when there is no Gemini key.
 
 ```powershell
 py -3.12 -m venv .venv
