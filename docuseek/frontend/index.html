@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DocuSeek</title>
 <!-- Raise the number after ?v= when a file changes, so browsers don't keep an old copy -->
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body data-view="chat">
 
@@ -22,7 +22,7 @@
 
 <aside id="aside" aria-label="Your documents">
   <div class="up fill" id="up"></div>
-  <button class="own" id="sample">Try the sample handbook</button>
+  <button class="own" id="sample">Try the sample files</button>
   <input type="file" id="file" class="sr" accept=".pdf,.csv,.xlsx" multiple tabindex="-1" aria-label="Choose files">
   <ul class="docs" id="docs"></ul>
   <p class="empty" id="nodocs">No documents yet. Add a PDF, CSV or Excel file to start.</p>
@@ -37,6 +37,7 @@
     <button class="icon" id="zoomin" aria-label="Zoom in"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
     <button class="icon" id="viewclose" aria-label="Close the document"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
   </div>
+  <div class="sheets" id="sheets" role="group" aria-label="Sheets" hidden></div>
   <div class="pages" id="pages" tabindex="0" aria-label="Pages"></div>
 </div></section>
 
@@ -45,8 +46,8 @@
     <div class="start" id="start">
       <canvas id="startart" aria-hidden="true"></canvas>
       <h1 id="starthead">Ask your documents anything</h1>
-      <p id="starttext">Add a PDF and get answers that point to the exact page.</p>
-      <div class="acts" id="startacts"><button type="button" class="big fill" id="startadd"><span>Add documents</span></button><button type="button" class="copy fill" id="startsample"><span>Try the sample handbook</span></button></div>
+      <p id="starttext">Add a PDF, CSV or Excel file and see where every answer comes from.</p>
+      <div class="acts" id="startacts"><button type="button" class="big fill" id="startadd"><span>Add documents</span></button><button type="button" class="copy fill" id="startsample"><span>Try the sample files</span></button></div>
     </div>
     <div class="thread" id="thread" aria-live="polite"></div>
   </div>
@@ -57,9 +58,10 @@
   </div></div>
 </main>
 
-<script src="widgets.js?v=9"></script>
-<script src="start.js?v=9"></script>
-<script src="viewer.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="widgets.js?v=11"></script>
+<script src="start.js?v=11"></script>
+<script src="viewer.js?v=11"></script>
+<script src="table.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

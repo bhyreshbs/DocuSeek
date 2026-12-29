@@ -52,7 +52,7 @@ def test_stopping_prevents_the_llm_call(loaded, llm):
 
 def test_unsupported_file_gets_a_clear_message():
     with pytest.raises(DocumentError, match="PDF"):
-        Workspace().add(b"a,b", "table.csv")
+        Workspace().add(b"a,b", "table.docx")
 
 
 def test_citations_are_renumbered_to_match_the_source_list():

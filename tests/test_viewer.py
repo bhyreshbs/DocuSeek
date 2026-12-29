@@ -37,17 +37,17 @@ def test_missing_text_gives_no_highlight():
 
 
 def test_open_then_draw_then_drop_images(session):  # noqa: F811
-    session.handle([{"n": 1, "type": "sample"}])
+    session.handle([{"n": 1, "type": "sample", "name": "bluepeak_handbook.pdf"}])
     doc_id = finish(session)["documents"][0]["id"]
     session.handle([{"n": 2, "type": "open", "id": doc_id, "page": 3, "text": "Alcohol is not covered."}])
     viewer = session.view()["viewer"]
     assert viewer["page"] == 3 and len(viewer["sizes"]) == 5 and viewer["boxes"]
     session.handle([{"n": 3, "type": "pages", "id": doc_id, "pages": [3, 99]}])
-    assert [i["page"] for i in session.view()["images"]] == [3]
-    session.handle([], images_seen=2)
-    assert session.view()["images"]  # not confirmed yet
-    session.handle([], images_seen=3)
-    assert session.view()["images"] == []
+    assert [i["page"] for i in session.view()["parts"]] == [3]
+    session.handle([], parts_seen=2)
+    assert session.view()["parts"]  # not confirmed yet
+    session.handle([], parts_seen=3)
+    assert session.view()["parts"] == []
 
 
 def test_two_files_with_the_same_name_get_different_names():
@@ -56,3 +56,13 @@ def test_two_files_with_the_same_name_get_different_names():
     second = workspace.add(DATA + b"\n", "report.pdf")
     assert [first.name, second.name] == ["report.pdf", "report (2).pdf"]
     assert second.content.chunks[0].file_name == "report (2).pdf"
+
+
+def test_open_a_table_and_read_its_rows(session):  # noqa: F811
+    session.handle([{"n": 1, "type": "sample", "name": "bluepeak_staff.xlsx"}])
+    doc_id = finish(session)["documents"][0]["id"]
+    session.handle([{"n": 2, "type": "open", "id": doc_id, "sheet": 1}, {"n": 3, "type": "rows", "id": doc_id, "sheet": 1, "offset": 2}])
+    view = session.view()
+    assert view["viewer"]["kind"] == "TABLE" and [s["rows"] for s in view["viewer"]["sheets"]] == [8, 5]
+    assert view["parts"][0]["rows"][0] == ["Finance", "180000"]
+    assert view["suggestions"] == ["What is the average salary in each department?"]

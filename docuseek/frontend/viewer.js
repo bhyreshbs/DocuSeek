@@ -1,8 +1,9 @@
-/* The document viewer. Python draws a page only when it is about to scroll into view.
-   Loaded before app.js, which provides send(), state and rows. */
+/* The document viewer. Python draws a PDF page only when it is about to scroll into view.
+   table.js shows CSV and Excel files here. app.js, loaded last, provides send(), state and rows. */
 
 const viewer = {
   id: null,           // the open document
+  kind: 'PDF',        // or 'TABLE'
   request: 0,         // the event number of the last "open"
   drawn: 0,           // the last "open" that is on the page
   laidOut: null,      // the document whose pages are laid out
@@ -16,7 +17,7 @@ const MAX_IMAGES = 60;
 const pagesBox = document.getElementById('pages');
 const imageKey = page => `${viewer.id}/${page}`;
 
-function openDocument(id, page = 1, text = '') {
+function openDocument(id, { page = 1, text = '', sheet = 0 } = {}) {
   const doc = state.documents.find(d => d.id === id);
   if (!doc) return;
   if (viewer.id !== id) {
@@ -24,10 +25,13 @@ function openDocument(id, page = 1, text = '') {
     Object.assign(viewer, { laidOut: null, sheets: [], pending: 0 });
     viewer.wanted.clear();
   }
-  viewer.id = id;
+  Object.assign(viewer, { id, kind: doc.kind });
+  pagesBox.classList.toggle('table', doc.kind === 'TABLE');
+  for (const button of ['zoomin', 'zoomout']) document.getElementById(button).hidden = doc.kind === 'TABLE';
+  if (doc.kind === 'PDF') document.getElementById('sheets').hidden = true;
   document.getElementById('viewname').textContent = doc.name;
-  document.getElementById('viewpage').textContent = `Page ${page} of ${doc.a}`;
-  viewer.request = send('open', { id, page, text });
+  document.getElementById('viewpage').textContent = doc.kind === 'PDF' ? `Page ${page} of ${doc.pages}` : about(doc);
+  viewer.request = send('open', { id, page, text, sheet });
   showViewer(true);
 }
 
@@ -43,10 +47,10 @@ function markOpenRow() {
   for (const [id, li] of rows) li.classList.toggle('active', id === viewer.id);
 }
 
-/* Called for every new state from Python. Returns true if new images arrived. */
+/* Called for every new state from Python. Returns true if new pages or rows arrived. */
 function drawViewer() {
-  const fresh = state.images.filter(image => image.n > imagesSeen);
-  for (const image of fresh) {
+  const fresh = state.parts.filter(part => part.n > partsSeen);
+  for (const image of fresh.filter(part => part.src)) {
     viewer.images.set(`${image.id}/${image.page}`, image.src);
     if (image.id === viewer.id) showImage(image.page);
   }
@@ -57,9 +61,15 @@ function drawViewer() {
   if (next && next.n === viewer.request && next.n !== viewer.drawn) {
     viewer.drawn = next.n;
     const sameDocument = viewer.laidOut === next.id;
-    if (!sameDocument) layOut(next);
-    highlight(next, sameDocument);
+    if (next.kind === 'TABLE') {
+      viewer.laidOut = next.id;
+      layOutTables(next);
+    } else {
+      if (!sameDocument) layOut(next);
+      highlight(next, sameDocument);
+    }
   }
+  for (const part of fresh) if (part.rows && part.id === viewer.id) addRows(part);
   askForPages();
   return fresh.length > 0;
 }

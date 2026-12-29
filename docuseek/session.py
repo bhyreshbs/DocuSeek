@@ -6,6 +6,7 @@ returns everything the page needs to draw itself.
 
 import base64
 import logging
+import re
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -14,18 +15,21 @@ from docuseek import config
 from docuseek.indexing import get_embedder
 from docuseek.llm import CLOUD, PRIVATE, LLMError, get_provider
 from docuseek.loaders import DocumentError
-from docuseek.pipeline import Workspace
+from docuseek.pipeline import Document, Workspace
 from docuseek.progress import Cancelled
 from docuseek.retrieval import get_reranker
 from docuseek.router import Answer
+from docuseek.table_search import words
 from docuseek.viewer import draw_page, find_text
 
-SAMPLE = Path(__file__).parent.parent / "sample_data" / "bluepeak_handbook.pdf"
-SAMPLE_QUESTIONS = [
-    "What is the daily meal allowance?",
-    "How long is the Ember stove warranty?",
-    "Can I work from abroad?",
-]
+SAMPLE_FOLDER = Path(__file__).parent.parent / "sample_data"
+SAMPLE_QUESTIONS = {
+    "bluepeak_handbook.pdf": "What is the daily meal allowance?",
+    "bluepeak_sales_2025.csv": "Which region had the highest revenue?",
+    "bluepeak_staff.xlsx": "What is the average salary in each department?",
+}
+MAX_SUGGESTIONS = 4
+NOT_AMOUNTS = words("id year month day date code number no phone zip price rate age unit")  # adding these up says little
 UNEXPECTED = "Something went wrong. Please try again."
 
 
@@ -59,7 +63,22 @@ class Turn:
 
 def history_for(mode: str, turns: list[Turn]) -> list[tuple[str, str]]:
     """Return the earlier turns this mode may see. Private turns are never sent to the cloud."""
-    return [(t.question, t.answer.text) for t in turns if not t.problem and (mode == PRIVATE or t.mode == CLOUD)]
+    return [(t.question, t.answer.for_history()) for t in turns if not t.problem and (mode == PRIVATE or t.mode == CLOUD)]
+
+
+def suggest(document: Document) -> str:
+    """Return a question that this document can probably answer, without asking the LLM."""
+    if document.name in SAMPLE_QUESTIONS:
+        return SAMPLE_QUESTIONS[document.name]
+    if not document.tables:
+        return f"What is {document.name} about?"
+    for table in document.tables:
+        groups = [c for c in table.columns if c.repeats and not c.label.endswith("?")]
+        amounts = [c for c in table.columns if c.is_number and not words(c.label) & NOT_AMOUNTS]
+        if groups and amounts:
+            group, amount = (re.sub(r"\s*\(.*?\)|_", lambda m: " " if m[0] == "_" else "", c.label).lower() for c in (groups[0], amounts[-1]))
+            return f"Which {group} has the highest total {amount}?"
+    return f"How many rows are in {document.name}?"
 
 
 class Session:
@@ -71,7 +90,7 @@ class Session:
         self.question: Job | None = None
         self.last_event = 0
         self.viewer: dict | None = None  # the open document
-        self._images: list[dict] = []  # drawn pages the browser hasn't confirmed yet
+        self._parts: list[dict] = []  # drawn pages and table rows that the browser hasn't confirmed yet
         self._mode_problem = ""
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="docuseek")
         self._pool.submit(lambda: (get_embedder(), get_reranker()))  # load the models before they are needed
@@ -87,8 +106,6 @@ class Session:
     def view(self) -> dict:
         """Describe the whole screen as plain data."""
         documents = list(self.workspace.documents.values())
-        has_sample = any(d.name == SAMPLE.name for d in documents)
-        suggestions = SAMPLE_QUESTIONS if has_sample else ["What is this document about?"] if documents else []
         return {
             "ack": self.last_event,
             "busy": self.busy(),
@@ -96,32 +113,36 @@ class Session:
             "modeProblem": self._mode_problem,
             "maxFileMb": config.MAX_FILE_MB,
             "documents": [
-                {"id": d.id, "name": d.name, "kind": "PDF", "a": d.pages, "b": len(d.content.chunks)} for d in documents
+                {"id": d.id, "name": d.name, "kind": "TABLE", "sheets": len(d.tables), "rows": sum(t.rows for t in d.tables),
+                 "columns": sum(len(t.columns) for t in d.tables)}
+                if d.tables
+                else {"id": d.id, "name": d.name, "kind": "PDF", "pages": d.pages, "passages": len(d.content.chunks)}
+                for d in documents
             ],
-            "hasSample": has_sample,
-            "suggestions": suggestions,
+            "samples": list(SAMPLE_QUESTIONS),
+            "suggestions": [suggest(document) for document in documents[-MAX_SUGGESTIONS:]],
             "upload": asdict(self.upload) if self.upload else None,
             "question": asdict(self.question) if self.question else None,
             "turns": [asdict(turn) for turn in self.turns],
             "viewer": self.viewer,
-            "images": self._images,
+            "parts": self._parts,
         }
 
     # What the page sends
 
-    def handle(self, events: list[dict], images_seen: int = 0) -> None:
+    def handle(self, events: list[dict], parts_seen: int = 0) -> None:
         """Run each new event once. The page repeats an event until view() confirms it with "ack".
 
-        Page images are large, so they are dropped as soon as the page says it has them.
+        Parts of an open document are large, so they are dropped as soon as the page says it has them.
         """
-        self._images = [image for image in self._images if image["n"] > images_seen]
+        self._parts = [part for part in self._parts if part["n"] > parts_seen]
         for event in [event for event in events if event["n"] > self.last_event]:
             self.last_event = event["n"]
             match event["type"]:
                 case "upload":
                     self._start_upload(event["n"], event["name"], base64.b64decode(event["data"]))
-                case "sample":
-                    self._start_upload(event["n"], SAMPLE.name, SAMPLE.read_bytes())
+                case "sample" if event["name"] in SAMPLE_QUESTIONS:
+                    self._start_upload(event["n"], event["name"], (SAMPLE_FOLDER / event["name"]).read_bytes())
                 case "ask":
                     self._start_question(event["n"], event["text"])
                 case "stop":
@@ -134,6 +155,8 @@ class Session:
                     self._open(event)
                 case "pages":
                     self._draw_pages(event)
+                case "rows":
+                    self._read_rows(event)
                 case "remove":
                     self.workspace.remove(event["id"])
                 case "restore":
@@ -144,18 +167,32 @@ class Session:
     # Document viewer
 
     def _open(self, event: dict) -> None:
-        """Open a document, if asked at a page and with a sentence to highlight."""
-        if document := self.workspace.documents.get(event["id"]):
+        """Open a PDF at a page, if asked with a sentence to highlight, or a table file at one of its sheets."""
+        document = self.workspace.documents.get(event["id"])
+        if document and document.tables:
+            sheets = [
+                {"name": t.sheet, "rows": t.rows, "columns": [{"label": c.label, "number": c.is_number} for c in t.columns]}
+                for t in document.tables
+            ]
+            sheet = min(event.get("sheet", 0), len(sheets) - 1)
+            self.viewer = {"n": event["n"], "id": document.id, "kind": "TABLE", "sheets": sheets, "sheet": sheet}
+        elif document:
             page, text = event.get("page", 1), event.get("text", "")
             boxes = find_text(document.data, page, text) if text else []
-            self.viewer = {"n": event["n"], "id": document.id, "sizes": document.sizes, "page": page, "boxes": boxes}
+            self.viewer = {"n": event["n"], "id": document.id, "kind": "PDF", "sizes": document.sizes, "page": page, "boxes": boxes}
 
     def _draw_pages(self, event: dict) -> None:
         if document := self.workspace.documents.get(event["id"]):
             for page in event["pages"][:4]:
                 if 1 <= page <= document.pages:
                     image = draw_page(document.data, page)
-                    self._images.append({"n": event["n"], "id": document.id, "page": page, "src": image})
+                    self._parts.append({"n": event["n"], "id": document.id, "page": page, "src": image})
+
+    def _read_rows(self, event: dict) -> None:
+        document = self.workspace.documents.get(event["id"])
+        if document and 0 <= event["sheet"] < len(document.tables):
+            rows = self.workspace.database.rows(document.tables[event["sheet"]], event["offset"], config.VIEWER_ROWS)
+            self._parts.append({"n": event["n"], "id": document.id, "rows": rows})
 
     # Background work
 

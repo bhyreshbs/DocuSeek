@@ -114,7 +114,9 @@ class Uploader{
   }
 }
 
-/* ---------- Ask. follow() plays the real phases: searching, checking, web, done ---------- */
+/* ---------- Ask. follow() plays the real phases: searching, querying, checking, web, done ---------- */
+/* a small table, read row by row */
+const scan=(i,w,h,s,t)=>{const c=i%5,r=i/5|0;return{x:w/2+(c-2)*15,y:h/2+(r-1)*10,w:11,h:5,r:2,on:r===(t*3.2|0)%3?1:.1}};
 const seek=(i,w,h,s,t)=>{const d=i/5|0,l=i%5,cx=w/2+(d-1)*30,lx=w/2+Math.sin(t*2.6)*32,ww=20*(l===4?.55:1);return{x:cx-10+ww/2,y:h/2+(l-2)*5.2,w:ww,h:2.8,r:1.4,on:Math.abs(cx-lx)<13?1:.1}};
 const lens=(box,w,h,s,t,g)=>{const x=w/2+Math.sin(t*2.6)*32,y=h/2-1;g.strokeStyle=css('--ink');g.lineWidth=1.6;g.beginPath();g.arc(x,y,12.5,0,7);g.moveTo(x+9,y+9);g.lineTo(x+14.5,y+14.5);g.stroke()};
 const scores=found=>(i,w,h,s)=>{const c=i/3|0,k=i%3,H=(found?[31,23,14,9,6]:[9,6,8,5,6])[c]*s;return{x:w/2+(c-2)*16,y:h-2-H*(k+.5)/3,w:11,h:H/3+(k?1:2),r:3,on:found&&c<2?1:0}};
@@ -132,6 +134,7 @@ class Asker{
   phase(name,o={}){
     this.btn.dataset.state=name==='idle'?'idle':'busy';this.input.disabled=name!=='idle';this.input.style.opacity=name==='idle'?'':0;this.label();
     if(name==='searching'){this.say.textContent='Searching your documents';this.scene.show(seek,{over:lens,reset:true});this.liq.level(0)}
+    if(name==='querying'){this.say.textContent='Querying your tables';this.scene.show(scan)}
     if(name==='checking'){this.say.textContent='Checking the evidence';this.scene.show(scores(o.found));this.scene.prog=1}
     if(name==='web'){this.say.textContent='Not there. Searching the web';this.scene.show(globe,{on:'--ink'})}
     if(name==='done'){this.say.textContent=o.web?'Found on the web':'Found it';this.scene.show(tick(.6),{on:'#ffffff'});this.liq.level(1)}
@@ -139,7 +142,7 @@ class Asker{
   }
   /* job() returns the latest state from Python. Each phase shows for at least 0.8 seconds. */
   async follow(job){
-    const id=this.run=Symbol(),ok=()=>this.run===id,order=['searching','checking','web'];
+    const id=this.run=Symbol(),ok=()=>this.run===id,order=['searching','querying','checking','web'];
     for(const [i,name] of order.entries()){
       const over=()=>job()?.state==='done'||order.slice(i+1).some(s=>job()?.stages[s]);
       if(i&&!job()?.stages[name])continue;

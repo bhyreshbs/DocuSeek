@@ -11,7 +11,7 @@ const pick = id => document.getElementById(id);
 const post = (type, data) => parent.postMessage({ isStreamlitMessage: true, type, ...data }, '*');
 const UPDATE_MS = 200;      // how often to ask for progress while something is running
 let waiting = [];          // events Python hasn't confirmed yet
-let imagesSeen = 0;        // the last page images received, so Python can drop them
+let partsSeen = 0;         // the last document parts received, so Python can drop them
 let lastEvent = Date.now(); // event numbers only go up, even after a reload
 
 function send(type, data = {}) {
@@ -23,7 +23,7 @@ function send(type, data = {}) {
 
 /* Every message makes Python handle the waiting events and send back the newest state */
 function sync() {
-  post('streamlit:setComponentValue', { value: { events: waiting, imagesSeen, time: performance.now() }, dataType: 'json' });
+  post('streamlit:setComponentValue', { value: { events: waiting, partsSeen, time: performance.now() }, dataType: 'json' });
 }
 setInterval(() => { if (state?.busy && !waiting.length) sync(); }, UPDATE_MS);
 
@@ -32,18 +32,18 @@ addEventListener('message', event => {
   state = event.data.args.state;
   const left = waiting.filter(e => e.n > state.ack), confirmed = left.length < waiting.length;
   waiting = left;
-  const newImages = drawViewer();
-  imagesSeen = Math.max(imagesSeen, ...state.images.map(image => image.n));
-  if (confirmed || newImages) sync(); // forget confirmed events, so an uploaded file isn't sent again
+  const newParts = drawViewer();
+  partsSeen = Math.max(partsSeen, ...state.parts.map(part => part.n));
+  if (confirmed || newParts) sync(); // forget confirmed events, so an uploaded file isn't sent again
   draw();
 });
 
 /* ---------- Documents ---------- */
 const rows = new Map(); // document id -> its list item
 const EYE = '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
-const about = d => d.kind === 'PDF'
-  ? `${d.a} ${d.a === 1 ? 'page' : 'pages'}, ${d.b} ${d.b === 1 ? 'passage' : 'passages'}`
-  : `${d.b} rows, ${d.a} columns`;
+const count = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+const about = d => d.kind === 'PDF' ? `${count(d.pages, 'page')}, ${count(d.passages, 'passage')}`
+  : d.sheets > 1 ? `${count(d.sheets, 'sheet')}, ${count(d.rows, 'row')}` : `${count(d.rows, 'row')}, ${count(d.columns, 'column')}`;
 
 function addRow(doc, fresh, before) {
   const li = el('li', fresh ? 'in' : ''), paper = el('div', 'paper', '<span class="t"><b></b><small></small></span>');
@@ -99,7 +99,7 @@ function drawDocuments() {
   }
   drawEmpty();
   markOpenRow();
-  pick('sample').hidden = state.hasSample || (!small.matches && !pick('start').hidden); // the start screen has this button too
+  pick('sample').hidden = state.documents.some(d => state.samples.includes(d.name)) || queue.some(f => f.sample) || (!small.matches && !pick('start').hidden); // the start screen has this button too
 }
 
 /* ---------- Uploads: one at a time, the rest wait in a queue ---------- */
@@ -125,7 +125,7 @@ async function nextUpload() {
     uploader.open(entry);
     uploader.fail(`This file is larger than ${state.maxFileMb} MB.`);
   } else {
-    uploading = file.sample ? send('sample') : send('upload', { name: file.name, data: await toBase64(file) });
+    uploading = file.sample ? send('sample', { name: file.name }) : send('upload', { name: file.name, data: await toBase64(file) });
     ok = await uploader.follow(entry, () => state.upload?.id === uploading ? state.upload : null);
   }
   uploading = 0;
@@ -141,7 +141,7 @@ const toBase64 = file => new Promise((resolve, reject) => {
 });
 
 pick('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-pick('sample').onclick = pick('startsample').onclick = () => addFiles([{ name: 'bluepeak_handbook.pdf', size: 0, sample: true }]);
+pick('sample').onclick = pick('startsample').onclick = () => addFiles(state.samples.map(name => ({ name, size: 0, sample: true })));
 pick('startadd').onclick = () => pick('file').click();
 
 /* Files can be dropped anywhere in the window */
@@ -183,6 +183,10 @@ function addAnswer(turn) {
   writeAnswer(say, text, sources);
   if (found) box.append(el('span', 'badge', PAGE + 'From your documents'));
   box.append(say);
+  for (const source of sources) {
+    const chart = source.kind === 'table' && bars(source);
+    if (chart) box.append(chart);
+  }
   if (sources.length) {
     const list = el('div', 'row');
     sources.forEach((source, i) => {
@@ -216,33 +220,46 @@ function citation(source) {
   const button = el('button', 'cite');
   button.type = 'button';
   button.textContent = source.number;
-  button.title = `${source.file_name}, page ${source.page}`;
+  button.title = placeOf(source);
   button.setAttribute('aria-label', `Open source ${source.number}: ${button.title}`);
   button.onclick = () => openSource(source);
   return button;
 }
 
-function openSource(source) {
-  const doc = state.documents.find(d => d.name === source.file_name);
-  if (doc) openDocument(doc.id, source.page, source.excerpt[1]);
+/* A PDF opens at the cited sentence, a table at the sheet that was used */
+function openSource(source, place = source.places?.[0]) {
+  const doc = state.documents.find(d => d.name === (place ?? source).file_name);
+  if (doc) openDocument(doc.id, place ? { sheet: place.sheet } : { page: source.page, text: source.excerpt[1] });
   return !!doc;
 }
 
-const sourceTitle = s => `[${s.number}] ${s.file_name}, page ${s.page}`;
+const placeOf = s => s.kind === 'table' ? s.places.map(p => p.title).join(' and ') : `${s.file_name}, page ${s.page}`;
+const sourceTitle = s => `[${s.number}] ${placeOf(s)}`;
 
 function sourceRow(source, open) {
-  const row = el('div', 'src', `<button type="button" aria-expanded="false">${PLUS}<span><i class="cite"></i></span></button><div><div><p></p><button type="button" class="goto"></button></div></div>`);
-  const button = row.firstChild, [before, key, after] = source.excerpt, mark = el('mark');
+  const row = el('div', 'src', `<button type="button" aria-expanded="false">${PLUS}<span><i class="cite"></i></span></button><div><div></div></div>`);
+  const button = row.firstChild, content = row.lastChild.firstChild;
   button.querySelector('.cite').textContent = source.number;
-  button.querySelector('span').append(`${source.file_name}, page ${source.page}`);
-  const goto = row.querySelector('.goto');
-  goto.textContent = `Open page ${source.page}`;
-  goto.onclick = () => { if (!openSource(source)) goto.textContent = 'This document was deleted'; };
-  mark.textContent = key;
-  row.querySelector('p').append(before && before + ' ', mark, after && ' ' + after);
+  button.querySelector('span').append(placeOf(source));
+  if (source.kind === 'table') {
+    content.append(...queryDetails(source), ...source.places.map(place => goTo('Open ' + place.title, () => openSource(source, place))));
+  } else {
+    const [before, key, after] = source.excerpt, mark = el('mark'), text = el('p');
+    mark.textContent = key;
+    text.append(before && before + ' ', mark, after && ' ' + after);
+    content.append(text, goTo(`Open page ${source.page}`, () => openSource(source)));
+  }
   button.onclick = () => button.setAttribute('aria-expanded', row.classList.toggle('open'));
   if (open) setTimeout(() => { button.click(); setTimeout(down, 380); }, 350);
   return row;
+}
+
+function goTo(label, open) {
+  const button = el('button', 'goto');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = () => { if (!open()) button.textContent = 'This document was deleted'; };
+  return button;
 }
 
 function actions(turn) {
@@ -263,7 +280,10 @@ function actions(turn) {
 
 /* Save the answer and its sources as a text file */
 function save(turn) {
-  const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${s.excerpt.filter(Boolean).join(' ')}`);
+  const details = s => s.kind === 'table'
+    ? [s.sql, '', s.columns.join(' | '), ...s.rows.map(row => row.map((value, i) => show(value, s.columns[i])).join(' | '))].join('\n')
+    : s.excerpt.filter(Boolean).join(' ');
+  const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${details(s)}`);
   const text = [`Question: ${turn.question}`, `Answer: ${turn.answer.text}`, 'Sources:', ...sources, `Answered in ${turn.mode} mode by DocuSeek.`].join('\n\n');
   const link = el('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
@@ -321,7 +341,7 @@ const HINT = {
   Private: 'Answers are made on this laptop. Web searches still go online.',
 };
 const NOTE = {
-  Cloud: 'Your question and the matching text are sent to Google.',
+  Cloud: 'Your question and the matching text or rows are sent to Google.',
   Private: 'Your documents stay on this laptop. The first answer can take over a minute.',
 };
 
@@ -344,7 +364,7 @@ pick('mode').onclick = e => {
 /* ---------- Start screen ---------- */
 for (const id of ['startadd', 'startsample']) new Liquid(pick(id), { level: id === 'startadd' ? 1 : 0 });
 const START = [
-  ['Ask your documents anything', 'Add a PDF and get answers that point to the exact page.'],
+  ['Ask your documents anything', 'Add a PDF, CSV or Excel file and see where every answer comes from.'],
   ['What do you want to know?', 'Ask a question below, or open a document to read it.'],
 ];
 

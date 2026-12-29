@@ -39,7 +39,11 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - UI additions the user asked for after the design: full-width layout with divider lines, a document viewer beside the sidebar, a start screen and more motion. `viewer.py` draws pages as images only when they scroll into view and finds the cited sentence; `frontend/viewer.js` shows them, `frontend/start.js` is the start screen. Every PyMuPDF call must hold `PDF_LOCK`.
   - The user does not want to use a Gemini key (29 December 2026): without one the app starts in Private mode. Ask before Phase 7 whether to still test Cloud.
   - After changing a file in `frontend/`, raise the `?v=` number in `index.html`.
-- [ ] Phase 5, CSV and Excel: only stubs in `tables.py`
+- [x] Phase 5, CSV and Excel: tested with the private model on the samples and on a messy workbook it had not seen. Answers were compared with pandas.
+  - `loaders.py` finds the table in the file, `columns.py` finds the column types (it never guesses; unclear columns stay text), `tables.py` is the DuckDB database with all SQL limits, `table_search.py` has the routing rule and the SQL prompt.
+  - SQL safety: one SELECT, only the user's tables, a read-only transaction (needed because DuckDB counts `WITH d AS (DELETE ...) SELECT` as a SELECT), no file access, 10 s and 1 GB limits.
+  - The small model makes silent mistakes, so the code helps it: column values in the prompt, "repeats" marks, a check for double counting in joins, two chances to correct a query, and earlier chat only for real follow-ups. Always compare totals with pandas when changing a prompt.
+  - Table answers take two LLM calls, about 6 to 16 s in Private mode.
 - [ ] Phase 6, web search: only a stub in `web_search.py`
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check

@@ -30,5 +30,5 @@ def main() -> None:
     # Streamlit reruns this script for every message from the page. The message is already in
     # session_state, so events are handled first and the page always gets the newest screen.
     message = st.session_state.get("page") or {}
-    session.handle(message.get("events", []), message.get("imagesSeen", 0))
+    session.handle(message.get("events", []), message.get("partsSeen", 0))
     page(state=session.view(), key="page")

@@ -2,8 +2,8 @@
 
 Ask questions about your documents and get answers with sources.
 
-**Working now:** PDF upload, search and cited answers.
-**Coming next:** CSV and Excel questions, and web search when the documents have no answer.
+**Working now:** questions about PDF, CSV and Excel files, answered with sources.
+**Coming next:** web search when the documents have no answer.
 
 ## Setup
 
@@ -35,16 +35,25 @@ python scripts/check_setup.py
 streamlit run app.py
 ```
 
-Click "Try the sample handbook" and ask "What is the daily meal allowance?". The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
+Click "Try the sample files" and ask "What is the daily meal allowance?" or "Which region had the highest revenue?". One question can use both kinds of file: "What is the daily meal allowance and how many people work in Sales?" The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
 
 ## How it works
 
-1. `loaders.py` reads the text of each PDF page.
+1. `loaders.py` reads the text of each PDF page, and the rows of each CSV file or Excel sheet.
 2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
 3. `retrieval.py` searches both, merges the results and reranks them to the best five.
 4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
 5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar.
-6. `router.py` runs these steps in order, and `pipeline.py` offers the whole app as one class with no screen.
+6. `router.py` chooses the PDFs, the tables or both, and runs these steps in order. `pipeline.py` offers the whole app as one class with no screen.
+
+Tables take a different path to the same answer step:
+
+1. `columns.py` works out whether a column holds numbers, dates or text. If a value is unclear, such as 03/04/2025, the column stays text.
+2. `tables.py` loads the rows into an in-memory DuckDB database.
+3. `table_search.py` shows the LLM the column names and example values, and the LLM writes SQL. If the query fails or finds nothing, it gets two chances to correct it.
+4. The answer shows the SQL, the rows it returned and, where it fits, a bar chart.
+
+The LLM's SQL is never trusted. Each query must be a single SELECT on your own tables. It runs in a read-only transaction with file and internet access turned off, and stops after 10 seconds or 1 GB of memory. Queries that join two tables and then add up both are refused, because they count rows twice and give wrong totals without an error.
 
 The interface is separate:
 

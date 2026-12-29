@@ -29,10 +29,10 @@ def session(monkeypatch, llm):
 
 
 def test_upload_then_question(session):
-    session.handle([{"n": 1, "type": "sample"}])
+    session.handle([{"n": 1, "type": "sample", "name": "bluepeak_handbook.pdf"}])
     view = finish(session)
     assert view["upload"]["state"] == "done"
-    assert view["documents"][0]["a"] == 5
+    assert view["documents"][0]["pages"] == 5
     session.handle([{"n": 2, "type": "ask", "text": "What is the daily meal allowance?"}])
     view = finish(session)
     turn = view["turns"][0]

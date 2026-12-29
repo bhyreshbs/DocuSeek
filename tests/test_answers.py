@@ -6,13 +6,14 @@ from docuseek.answering import build_prompt
 from docuseek.indexing import Chunk
 from docuseek.retrieval import Hit
 from docuseek.router import answer_question
+from docuseek.tables import Database
 
 LEAVE = "How many days of annual leave do I get?"
 
 
 def test_answer_has_the_right_citation(index, llm):
     llm.replies = [{"answerable": True, "answer": "You get 24 days [1].", "sources": [1]}]
-    answer = answer_question(llm, LEAVE, index, [])
+    answer = answer_question(llm, LEAVE, index, Database(), [], [])
     assert answer.found
     assert [(s.number, s.file_name, s.page) for s in answer.sources] == [(1, "bluepeak_handbook.pdf", 2)]
     assert "24 days" in answer.sources[0].excerpt[1]
@@ -25,11 +26,11 @@ def test_answer_has_the_right_citation(index, llm):
 ])
 def test_answer_without_valid_evidence_is_not_shown(index, llm, reply):
     llm.replies = [reply]
-    assert not answer_question(llm, LEAVE, index, []).found
+    assert not answer_question(llm, LEAVE, index, Database(), [], []).found
 
 
 def test_unrelated_question_makes_no_llm_call(index, llm):
-    assert not answer_question(llm, "Who won the 2022 World Cup?", index, []).found
+    assert not answer_question(llm, "Who won the 2022 World Cup?", index, Database(), [], []).found
     assert llm.prompts == []
 
 

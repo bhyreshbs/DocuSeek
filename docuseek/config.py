@@ -46,14 +46,20 @@ RERANK_THRESHOLD = -10.0
 # Chat
 HISTORY_TURNS = 3  # earlier question/answer pairs shown to the LLM
 
+# Tables
+SQL_MAX_ROWS = 50  # rows of a result shown to the LLM and the user
+SQL_TIMEOUT_SECONDS = 10
+SQL_MEMORY_LIMIT = "1GB"
+TABLE_PROMPT_CHARS = 10_000  # room for table descriptions, so they fit in OLLAMA_NUM_CTX
+
 # Web search
 WEB_RESULTS = 5
-
 
 # Uploads
 MAX_FILE_MB = 50
 
 # Document viewer
+VIEWER_ROWS = 200  # table rows sent at a time
 VIEWER_PAGE_WIDTH = 1400  # pixels, sharp enough to zoom in
 
 
