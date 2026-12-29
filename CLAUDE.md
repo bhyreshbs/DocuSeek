@@ -31,7 +31,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] Phase 1, check: setup and the PDF path exist; 23 tests pass with a fake LLM. No `.env` yet, so no real LLM answer has been tested.
 - [x] Phase 2, Ollama: 0.40.26 installed with winget, `qwen3.5:4b-q4_K_M` downloaded and chosen (2B not needed or downloaded). Measured with thinking off and `num_ctx` 8192:
   - 12-15 tokens/s, 52% CPU / 48% GPU, 6-8 s per PDF answer when warm. The first request after loading took about 85 s, so warm the model up before a demo.
-  - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7.
+  - 5 of 6 test questions correct, JSON always valid. It wrongly answers yes to "Can I fly business class on a 10 hour flight?" every time: include this in Phase 7. (Right on 29 December after the later prompt changes, in one run.)
 - [x] Phase 3, LLM layer: Groq removed. `llm.py` has one interface with Gemini (default) and Ollama; prompts for PDF answers are in `answering.py`. Private mode tested with real answers. Gemini was tested with a real key later (see below).
 - [x] Phase 4, PDF path and UI: `pipeline.py` has no UI code and reports progress through a callback `(stage, current, total)`. The user's own design (`docuseek-ui.html`, not committed) is the interface, run as a Streamlit custom component in `docuseek/frontend/`. Tested in a browser in Private mode only.
   - `session.py` runs work in background threads and describes the screen as data (`view()`); `ui.py` is a thin bridge. The page asks for updates while `busy` is true. Don't use `st.fragment` or `st.rerun` here: they reload the page's frame.
@@ -59,6 +59,25 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "New chat" clears the chat and keeps the documents.
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
+
+### Resume here
+
+Paused on 29 December 2026 after Phase 6. Everything is committed and 193 tests passed in the last full run. The user will say when to start Phase 7.
+
+Phase 7 plan:
+
+1. Write about 15 questions with known answers: PDF facts, tables, PDF and table together, follow-ups, whole-file questions, "not in the documents", and the known weak spots: "list every ..." in a long PDF (only 5 passages are read, 8 for a summary), counting in a PDF, "Can I fly business class on a 10 hour flight?", "is there any lab" on a syllabus. Use at least one file that isn't a sample. Check table answers with pandas.
+2. Measure accuracy and time for Private with and without reranking, and Cloud with reranking. There is no switch for reranking yet.
+3. Save the questions and the script in the project. Report failures too, fix what is possible, and run again.
+4. Cloud: ask each question only once, because free requests are limited, and note which Gemini model answered. Ask few web questions, with pauses, or the search sites block the app.
+
+Phase 8 also has to settle whether `docuseek-ui.html` is committed, and check that no key is in the git history.
+
+Useful to know:
+
+- Run the app: `.venv\Scripts\python -m streamlit run app.py`. Restart it after changing Python files.
+- Run tests with `python -m pytest`. Each file in `tests/` can run on its own, so they can run in parallel.
+- If Python can't write its cache inside `Documents`, set `PYTHONPYCACHEPREFIX` to a folder elsewhere.
 
 Windows note: Controlled Folder Access stops Python from writing inside `Documents`. Use uv to install packages, write files with the shell or editor, and don't change that setting.
 
