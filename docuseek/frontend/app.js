@@ -14,6 +14,16 @@ let waiting = [];          // events Python hasn't confirmed yet
 let partsSeen = 0;         // the last document parts received, so Python can drop them
 let lastEvent = Date.now(); // event numbers only go up, even after a reload
 
+/* A random ID that this browser keeps, so that a refresh finds the same files and chat again */
+const sessionId = (() => {
+  const fresh = [...crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
+  try {
+    const saved = localStorage.getItem('docuseek-session') || fresh;
+    localStorage.setItem('docuseek-session', saved);
+    return saved;
+  } catch { return fresh; } // storage is blocked: works as before, but a refresh starts over
+})();
+
 function send(type, data = {}) {
   lastEvent = Math.max(lastEvent + 1, Date.now());
   waiting.push({ n: lastEvent, type, ...data });
@@ -23,18 +33,21 @@ function send(type, data = {}) {
 
 /* Every message makes Python handle the waiting events and send back the newest state */
 function sync() {
-  post('streamlit:setComponentValue', { value: { events: waiting, partsSeen, time: performance.now() }, dataType: 'json' });
+  post('streamlit:setComponentValue', { value: { session: sessionId, events: waiting, partsSeen, time: performance.now() }, dataType: 'json' });
 }
 setInterval(() => { if (state?.busy && !waiting.length) sync(); }, UPDATE_MS);
 
 addEventListener('message', event => {
   if (event.source !== parent || event.data.type !== 'streamlit:render') return;
+  if (!event.data.args.state) return sync(); // Python asks which session this is
+  const opened = !state;
   state = event.data.args.state;
   const left = waiting.filter(e => e.n > state.ack), confirmed = left.length < waiting.length;
   waiting = left;
   const newParts = drawViewer();
   partsSeen = Math.max(partsSeen, ...state.parts.map(part => part.n));
   if (confirmed || newParts) sync(); // forget confirmed events, so an uploaded file isn't sent again
+  if (opened) restore();
   draw();
 });
 
@@ -179,9 +192,10 @@ function addQuestion(id, text) {
   down();
 }
 
-function addAnswer(turn) {
+function addAnswer(turn, old = false, open = true) {
   answered.add(turn.id);
   const { text, found, sources } = turn.answer, web = fromWeb(turn.answer), box = el('article', web ? 'a web' : 'a'), say = el('p', 'say');
+  if (old) box.classList.add('old'); // no animations after a refresh
   writeAnswer(say, text, sources);
   if (found) box.append(el('span', 'badge', web ? GLOBE + 'From the web' : PAGE + 'From your documents'));
   box.append(say);
@@ -197,7 +211,7 @@ function addAnswer(turn) {
   if (sources.length) {
     const list = el('div', 'row');
     sources.forEach((source, i) => {
-      const row = sourceRow(source, i === 0);
+      const row = sourceRow(source, open && i === 0);
       row.style.setProperty('--i', i);
       list.append(row);
     });
@@ -324,18 +338,64 @@ const asker = new Asker(pick('ask'), {
     const id = send('ask', { text });
     addQuestion(id, text);
     asker.input.value = '';
-    await asker.follow(() => {
-      if (state.question?.id !== id) return null;
-      const answer = state.turns.find(t => t.id === id)?.answer;
-      return { ...state.question, found: answer?.found, web: fromWeb(answer) };
-    });
-    drawTurns();
+    await followQuestion(id);
     if (typing) asker.input.focus({ preventScroll: true });
   },
 });
 
+async function followQuestion(id) {
+  await asker.follow(() => {
+    if (state.question?.id !== id) return null;
+    const answer = state.turns.find(t => t.id === id)?.answer;
+    return { ...state.question, found: answer?.found, web: fromWeb(answer) };
+  });
+  drawTurns();
+}
+
+/* After a refresh: show the chat as it was, and pick up a question that is still running */
+function restore() {
+  if (state.modeProblem) send('mode', { mode: state.mode }); // check again, it may be solved by now
+  for (const turn of state.turns) {
+    addQuestion(turn.id, turn.question);
+    addAnswer(turn, true, turn === state.turns.at(-1));
+  }
+  const running = state.question?.state === 'running' && state.question;
+  if (running) {
+    addQuestion(running.id, running.name);
+    followQuestion(running.id);
+  }
+}
+
+/* "New chat" keeps the documents. It asks once more, because the chat can't be brought back. */
+let sure;
+pick('new').onclick = () => {
+  const button = pick('new');
+  clearTimeout(sure);
+  if (!button.classList.contains('sure')) {
+    button.classList.add('sure');
+    button.textContent = 'Clear this chat?';
+    sure = setTimeout(calmDown, 3000);
+    return;
+  }
+  calmDown();
+  asker.halt();
+  send('clear');
+  asked.clear();
+  answered.clear();
+  pick('thread').replaceChildren();
+  pick('start').hidden = false;
+  playStart();
+  draw();
+};
+function calmDown() {
+  pick('new').classList.remove('sure');
+  pick('new').textContent = 'New chat';
+}
+
 function drawTurns() {
-  if (asker.busy) return; // the answer appears when the search animation ends
+  const clearing = waiting.some(e => e.type === 'clear');
+  pick('new').hidden = clearing || (!state.turns.length && !asker.busy);
+  if (asker.busy || clearing) return; // the answer appears when the search animation ends
   for (const turn of state.turns) {
     if (!asked.has(turn.id)) addQuestion(turn.id, turn.question);
     if (!answered.has(turn.id)) addAnswer(turn);

@@ -7,9 +7,11 @@ returns everything the page needs to draw itself.
 import base64
 import logging
 import re
+import time
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from threading import Lock
 
 from docuseek import config
 from docuseek.indexing import get_embedder
@@ -150,6 +152,9 @@ class Session:
                     self._start_question(event["n"], event["text"])
                 case "stop":
                     self._stop_question()
+                case "clear":
+                    self._stop_question()
+                    self.turns, self.question = [], None
                 case "mode" if event["mode"] in (CLOUD, PRIVATE):
                     self.mode = event["mode"]
                     self._mode_problem = ""
@@ -261,3 +266,24 @@ class Session:
             job.cancelled = True
             self.turns.append(Turn(job.id, job.name, Answer("Stopped.", found=False), self.mode, problem=True))
             job.state = "done"
+
+
+_sessions: dict[str, tuple[float, Session]] = {}  # the page's ID -> last use, session
+_sessions_lock = Lock()
+
+
+def get_session(key: str) -> Session:
+    """Return the session with this ID, or start one. The browser remembers the ID, so a refresh finds its session again.
+
+    Sessions are only in memory: nothing is written to disk, and they end when the app stops.
+    """
+    now = time.time()
+    with _sessions_lock:
+        session = _sessions[key][1] if key in _sessions else Session()
+        _sessions[key] = (now, session)
+        oldest_first = sorted(_sessions, key=lambda k: _sessions[k][0])
+        for i, old in enumerate(oldest_first[:-1]):  # never the current one
+            too_many = len(oldest_first) - i > config.MAX_SESSIONS
+            if (too_many or now - _sessions[old][0] > config.SESSION_HOURS * 3600) and not _sessions[old][1].busy():
+                del _sessions[old]
+    return session

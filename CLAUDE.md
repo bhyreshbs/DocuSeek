@@ -56,6 +56,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Known miss: "Who won the 2022 FIFA World Cup?", then "Who was their captain?" gave "not found" with the private model.
   - Tests never go online (the `web` fixture in `tests/conftest.py`).
   - Bug the user found: "What is <file> about?" went to the web, because the rerank cutoff hid the document from the LLM. Now `overview.py` handles whole-file questions, a low score never skips the LLM, and questions that point at the user's files never go online. Lesson: test with files other than the samples, and include vague questions in Phase 7.
+- [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "New chat" clears the chat and keeps the documents.
 - [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
 

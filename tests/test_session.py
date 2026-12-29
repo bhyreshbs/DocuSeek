@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from docuseek import config
 from docuseek import session as session_module
 from docuseek.llm import CLOUD, PRIVATE, LLMError
 from docuseek.router import Answer
@@ -47,6 +48,38 @@ def test_each_event_runs_once(session):
     assert finish(session)["ack"] == 5
     session.handle([event])
     assert len(finish(session)["turns"]) == 1
+
+
+def test_refresh_finds_the_same_session(monkeypatch, llm):
+    monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
+    monkeypatch.setattr(session_module, "_sessions", {})
+    first = session_module.get_session("a")
+    first.handle([{"n": 1, "type": "ask", "text": "Hi?"}])
+    finish(first)
+    assert session_module.get_session("a") is first and len(first.view()["turns"]) == 1
+    assert session_module.get_session("b") is not first
+
+
+def test_old_sessions_are_dropped_but_never_a_busy_or_the_current_one(monkeypatch, llm):
+    monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
+    monkeypatch.setattr(session_module, "_sessions", {})
+    monkeypatch.setattr(config, "MAX_SESSIONS", 2)
+    busy, idle = session_module.get_session("busy"), session_module.get_session("idle")
+    finish(idle)
+    monkeypatch.setattr(busy, "busy", lambda: True)
+    session_module.get_session("new")
+    session_module.get_session("newer")
+    assert "busy" in session_module._sessions and "idle" not in session_module._sessions and "newer" in session_module._sessions
+
+
+def test_new_chat_keeps_the_documents(session):
+    session.handle([{"n": 1, "type": "sample", "name": "bluepeak_handbook.pdf"}])
+    finish(session)
+    session.handle([{"n": 2, "type": "ask", "text": "What is the daily meal allowance?"}])
+    finish(session)
+    session.handle([{"n": 3, "type": "clear"}])
+    view = finish(session)
+    assert view["turns"] == [] and view["question"] is None and len(view["documents"]) == 1
 
 
 def test_bad_upload_shows_the_reason(session):

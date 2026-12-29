@@ -68,6 +68,10 @@ WEB_PAGE_WORDS = 2000  # how far to read each page
 # Uploads
 MAX_FILE_MB = 50
 
+# Sessions, kept in memory so that refreshing the page doesn't lose anything
+MAX_SESSIONS = 10
+SESSION_HOURS = 12  # without use
+
 # Document viewer
 VIEWER_ROWS = 200  # table rows sent at a time
 VIEWER_PAGE_WIDTH = 1400  # pixels, sharp enough to zoom in

@@ -6,7 +6,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from docuseek import config
-from docuseek.session import Session
+from docuseek.session import get_session
 
 FRONTEND = Path(__file__).parent / "frontend"
 page = components.declare_component("docuseek", path=FRONTEND)
@@ -23,12 +23,13 @@ iframe[title="docuseek.ui.docuseek"] {position: fixed; inset: 0; width: 100vw; h
 def main() -> None:
     st.set_page_config(page_title=config.APP_NAME, page_icon=str(FRONTEND / "icon.png"), layout="wide")
     st.html(FULL_WINDOW)
-    if "session" not in st.session_state:
-        st.session_state.session = Session()
-    session = st.session_state.session
 
     # Streamlit reruns this script for every message from the page. The message is already in
     # session_state, so events are handled first and the page always gets the newest screen.
     message = st.session_state.get("page") or {}
+    if "session" not in message:  # the page was just opened and hasn't said which session it belongs to
+        page(state=None, key="page")
+        return
+    session = get_session(message["session"])
     session.handle(message.get("events", []), message.get("partsSeen", 0))
     page(state=session.view(), key="page")

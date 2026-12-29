@@ -73,6 +73,8 @@ The interface is separate:
 - `session.py` runs the work in the background and describes the screen as plain data.
 - `ui.py` shows the page in Streamlit and passes messages between the two.
 
+Refreshing the page keeps your files and chat: the browser remembers a random session ID, and the app keeps that session in memory. Nothing is written to disk, so everything is gone when you stop the app.
+
 The pipeline reports progress by calling a function with the stage, the current count and the total. The page shows each stage for at least 0.7 seconds, so small files don't flash past, but it never shows more progress than has really happened.
 
 All settings are in `docuseek/config.py`.
