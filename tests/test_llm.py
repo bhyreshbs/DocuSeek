@@ -8,7 +8,7 @@ import pytest
 from pydantic import BaseModel
 
 from docuseek import config
-from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, WithBackup, ask_json, ask_text, get_provider
+from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, WithBackup, ask_json, ask_text, get_provider, start_ollama
 
 
 class Reply(BaseModel):
@@ -94,6 +94,42 @@ def test_ollama_not_running(monkeypatch):
     monkeypatch.setattr(config, "OLLAMA_URL", "http://127.0.0.1:9")  # nothing listens here
     with pytest.raises(LLMError, match="isn't running"):
         OllamaProvider().check()
+
+
+def test_ollama_is_started_and_the_request_sent_again(monkeypatch):
+    running = []
+    monkeypatch.setattr("docuseek.llm.start_ollama", lambda: running.append(1) or True)
+
+    def handler(request):
+        if not running:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(200, json={"message": {"content": "hello"}})
+
+    assert ask_text(ollama(handler), "s", "p") == "hello"
+    assert ask_text(ollama(handler), "s", "p") == "hello"
+    assert running == [1]
+
+
+def test_start_ollama_runs_it_once_and_waits(monkeypatch):
+    started, checks = [], []
+
+    def version(url, **options):
+        checks.append(url)
+        if len(checks) < 4:
+            raise httpx.ConnectError("refused")
+        return httpx.Response(200)
+
+    monkeypatch.setattr("docuseek.llm.shutil.which", lambda name: "ollama")
+    monkeypatch.setattr("docuseek.llm.subprocess.Popen", lambda command, **options: started.append(command))
+    monkeypatch.setattr("docuseek.llm.httpx.get", version)
+    monkeypatch.setattr("docuseek.llm.time.sleep", lambda seconds: None)
+    assert start_ollama()
+    assert started == [["ollama", "serve"]]
+
+
+def test_start_ollama_when_it_is_not_installed(monkeypatch):
+    monkeypatch.setattr("docuseek.llm.shutil.which", lambda name: None)
+    assert not start_ollama()
 
 
 def test_ollama_model_not_downloaded():

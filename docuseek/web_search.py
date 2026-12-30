@@ -40,7 +40,7 @@ def search_web(question: str) -> list[WebResult]:
     """Return the top web pages with the text that fits the question best, or raise WebSearchError."""
     for search in (_search_sites, _search_wikipedia):
         try:
-            # ddgs tries one site after another, so the whole search needs its own time limit.
+            # The sites are tried one after another, so the whole search needs its own time limit.
             found = _pool.submit(search, question).result(config.WEB_TIMEOUT_SECONDS)
         except Exception as error:  # blocked, offline or too slow: ddgs reports these in many different ways
             logging.warning("%s failed: %s", search.__name__, type(error).__name__)
@@ -51,7 +51,16 @@ def search_web(question: str) -> list[WebResult]:
 
 
 def _search_sites(question: str) -> list[dict]:
-    return DDGS(timeout=config.WEB_SITE_TIMEOUT_SECONDS).text(question, max_results=config.WEB_RESULTS)
+    """Ask one site at a time until one has results. Left to choose, ddgs mixes in sites that block it,
+    and can stop at the first failure while a working site is still answering."""
+    problem = None
+    for site in config.WEB_SITES:
+        try:
+            if found := DDGS(timeout=config.WEB_SITE_TIMEOUT_SECONDS).text(question, max_results=config.WEB_RESULTS, backend=site):
+                return found
+        except Exception as error:  # ddgs also raises an error when a site has no results
+            problem = error
+    raise problem or WebSearchError("No results.")
 
 
 def _search_wikipedia(question: str) -> list[dict]:

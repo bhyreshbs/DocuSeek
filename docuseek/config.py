@@ -20,6 +20,7 @@ GEMINI_SHORT_PAUSE_SECONDS = 20  # after a quick error such as "overloaded", whi
 
 # Private LLM, on this laptop. The first request also loads the model, which can take over a minute.
 OLLAMA_URL = "http://127.0.0.1:11434"
+OLLAMA_START_SECONDS = 15  # if Ollama isn't running, the app starts it and waits this long
 OLLAMA_MODEL = "qwen3.5:4b-q4_K_M"
 OLLAMA_NUM_CTX = 8192  # tokens the model can read and write in one request
 OLLAMA_MAX_TOKENS = 1024  # longest reply
@@ -65,6 +66,7 @@ SQL_MEMORY_LIMIT = "1GB"
 TABLE_PROMPT_CHARS = 10_000  # room for table descriptions, so they fit in OLLAMA_NUM_CTX
 
 # Web search
+WEB_SITES = ("google", "mojeek", "yandex", "duckduckgo", "brave")  # tried in this order; on 30 December 2026 only the first three answered
 WEB_RESULTS = 6
 WEB_SITE_TIMEOUT_SECONDS = 6  # per search site
 WEB_TIMEOUT_SECONDS = 15  # for the whole search

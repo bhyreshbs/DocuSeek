@@ -112,6 +112,27 @@ def test_wikipedia_is_the_backup(sites, problem):
     assert search_web("x") == [WebResult("Good page", "https://www.b.example/x", "b.example", "Some text")]
 
 
+def test_sites_are_asked_in_order_until_one_has_results(monkeypatch):
+    asked = []
+
+    class FakeDDGS:
+        def __init__(self, **options):
+            pass
+
+        def text(self, question, max_results, backend):
+            asked.append(backend)
+            if backend == "a":
+                raise DDGSException("No results found.")
+            return [ITEM]
+
+    monkeypatch.setattr(web_search, "DDGS", FakeDDGS)
+    monkeypatch.setattr(config, "WEB_SITES", ("a", "b", "c"))
+    assert web_search._search_sites("x") == [ITEM] and asked == ["a", "b"]
+    monkeypatch.setattr(config, "WEB_SITES", ("a",))
+    with pytest.raises(DDGSException):
+        web_search._search_sites("x")
+
+
 def test_when_everything_fails_the_message_is_clear(sites):
     sites.found = DDGSException("ConnectError: secret details")
     with pytest.raises(WebSearchError, match="internet connection") as caught:

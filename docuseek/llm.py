@@ -5,9 +5,13 @@ know which LLM is answering. WithBackup lets the laptop step in when Gemini fail
 switches the other way, so a Private question is never sent to the cloud.
 """
 
+import os
+import shutil
+import subprocess
 import time
 from collections.abc import Callable
 from functools import lru_cache
+from threading import Lock
 from typing import Protocol, TypeVar
 
 import httpx
@@ -128,6 +132,29 @@ def _gemini_client(api_key: str) -> genai.Client:
     return genai.Client(api_key=api_key, http_options=options)
 
 
+_starting = Lock()  # several threads can need Ollama at the same moment
+
+
+def start_ollama() -> bool:
+    """Start Ollama in the background if it is installed. Returns True once it answers. It keeps running after the app stops."""
+    program = shutil.which("ollama")
+    if not program:
+        return False
+    with _starting:
+        deadline, started = time.monotonic() + config.OLLAMA_START_SECONDS, False
+        while time.monotonic() < deadline:
+            try:
+                return httpx.get(f"{config.OLLAMA_URL}/api/version", timeout=2, trust_env=False).is_success
+            except httpx.HTTPError:
+                if not started:
+                    # No window on Windows, and Ctrl+C in the app's terminal doesn't stop it
+                    options = {"creationflags": subprocess.CREATE_NO_WINDOW} if os.name == "nt" else {"start_new_session": True}
+                    subprocess.Popen([program, "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **options)
+                    started = True
+                time.sleep(0.3)
+    return False
+
+
 class OllamaProvider:
     """A model running on this laptop through Ollama. Nothing is sent to the internet."""
 
@@ -168,9 +195,14 @@ class OllamaProvider:
     ) -> dict:
         """Call Ollama and turn its errors into clear messages."""
         try:
-            response = self._http.request(method, path, json=body, timeout=timeout)
+            try:
+                response = self._http.request(method, path, json=body, timeout=timeout)
+            except httpx.ConnectError:
+                if not start_ollama():
+                    raise
+                response = self._http.request(method, path, json=body, timeout=timeout)
         except httpx.ConnectError as error:
-            raise LLMError("Ollama isn't running. Open the Ollama app from the Start menu and try again.") from error
+            raise LLMError("Ollama isn't running, and it couldn't be started. Install it from ollama.com, or open the Ollama app and try again.") from error
         except httpx.TimeoutException as error:
             raise LLMError("The private model took too long to answer. Close other heavy apps and try again.") from error
         except httpx.HTTPError as error:

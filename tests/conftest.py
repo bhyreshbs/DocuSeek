@@ -39,6 +39,12 @@ def no_real_key(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def no_real_ollama(monkeypatch):
+    """Tests never start the real Ollama."""
+    monkeypatch.setattr("docuseek.llm.start_ollama", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def web(monkeypatch):
     """Tests never go online. By default the search fails; a test can set web.results. web.queries records what was sent."""
 
