@@ -13,6 +13,8 @@ from docuseek.retrieval import Hit
 from docuseek.tables import Table
 
 FILE = re.compile(r"\b(this|the|my|our|these|those|each|uploaded|attached)\s+(\w+\s+)?(documents?|docs?|files?|pdfs?|spreadsheets?|workbooks?|csv|excel)\b", re.I)
+# Words for a kind of document. "the Biology syllabus" can only mean a file that the user added.
+KIND = re.compile(r"\b(this|the|my|our)\s+(\w+\s+)?(handbook|manual|syllabus|report|contract|resume|cv|invoice|thesis|slides|presentation|brochure)\b", re.I)
 ASKS_ABOUT = re.compile(r"\bwhat\b.*\b(about|covers?|contains?|says?)\W*$|\bwhat('s| is| are)( there)? (in|inside)\b", re.I)
 SUMMARY = re.compile(r"\b(summar(y|i[sz]e|i[sz]ation)|overview|gist|(main|key) (points?|topics?|ideas?)|tl;?dr|describe|explain)\b", re.I)
 # "What is it about?" or only "Summarise": nothing else is named, so it must mean the files
@@ -24,15 +26,20 @@ def _plain(text: str) -> str:
 
 
 def named_files(question: str, names: list[str]) -> list[str]:
-    """Return the files that the question names, with or without the ending. One common word isn't enough."""
+    """Return the files that the question names, with or without the ending.
+
+    One word of the name is enough after "the", "this", "my" or "our": "the handbook" means bluepeak_handbook.pdf.
+    """
     asked = _plain(question)
     stems = {name: _plain(PurePath(name).stem) for name in names}
-    return [name for name in names if _plain(name) in asked or (len(stems[name].split()) > 1 and stems[name] in asked)]
+    pointed = set(re.findall(r"\b(?:the|this|my|our) ([a-z]{4,})\b", asked)) | {match[3].lower() for match in KIND.finditer(question)}
+    return [name for name in names
+            if _plain(name) in asked or (len(stems[name].split()) > 1 and stems[name] in asked) or pointed & set(stems[name].split())]
 
 
 def is_about_files(question: str, names: list[str]) -> bool:
     """True if the question points at the user's own files, so the web can't know the answer."""
-    return bool(FILE.search(question) or named_files(question, names))
+    return bool(FILE.search(question) or KIND.search(question) or named_files(question, names))
 
 
 def is_overview(question: str, names: list[str], follow_up: bool) -> bool:

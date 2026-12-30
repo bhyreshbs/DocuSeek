@@ -1,0 +1,195 @@
+[
+ {
+  "id": "syllabus-list",
+  "type": "Count or list in a PDF",
+  "question": "List every unit in the Biology syllabus.",
+  "expected": "All 10 units, from Diversity in the Living World to Ecology and Environment (pages 13 to 17)",
+  "answer": "The units in the Biology syllabus are Diversity in the Living World, Structural Organisation in Animals and Plants, Cell Structure and Function [1], Plant Physiology [2], Human Physiology [3], Reproduction, Genetics and Evolution [4], Biology and Human Welfare, Biotechnology and Its Applications, and Ecology and Environment [5]. (I read the 10 best passages, not the whole file, so check that nothing is missing.)",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 14.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p13",
+   "NEET-UG-Syllabus.pdf p14",
+   "NEET-UG-Syllabus.pdf p15",
+   "NEET-UG-Syllabus.pdf p16",
+   "NEET-UG-Syllabus.pdf p17"
+  ],
+  "sql": []
+ },
+ {
+  "id": "whole-file",
+  "type": "Whole file",
+  "question": "What is NEET-UG-Syllabus.pdf about?",
+  "expected": "The NEET (UG) exam syllabus: Physics, Chemistry and Biology",
+  "answer": "The document provides the NEET (UG) syllabus published by the National Medical Commission, outlining the units and concepts covered in the exam [1]. It details the syllabus for Physics [1], Chemistry [2] [3] [4], and Biology [5] [6].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 7.1,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p1",
+   "NEET-UG-Syllabus.pdf p7",
+   "NEET-UG-Syllabus.pdf p9",
+   "NEET-UG-Syllabus.pdf p11",
+   "NEET-UG-Syllabus.pdf p13",
+   "NEET-UG-Syllabus.pdf p17"
+  ],
+  "sql": []
+ },
+ {
+  "id": "missing-leave",
+  "type": "Not in the documents",
+  "question": "How many days of bereavement leave do I get?",
+  "expected": "Not found: the handbook doesn't mention it",
+  "answer": "I couldn't find the answer in your documents or on Wikipedia. Other search sites are blocking the app right now, so try again in a few minutes.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 19.0,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "missing-salary",
+  "type": "Not in the documents",
+  "question": "What is the CEO's salary?",
+  "expected": "Not found: no file names a CEO",
+  "answer": "I couldn't find the answer in your documents or on the web.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 10.2,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "lowest",
+  "type": "Table",
+  "question": "Which month brought in the least money?",
+  "expected": "September 2025, 92,937",
+  "answer": "The month that brought in the least money is 2025-09 with a total revenue of 92,937 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 12.7,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT month, SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nGROUP BY month\nORDER BY total_revenue ASC\nLIMIT 5"
+  ]
+ },
+ {
+  "id": "earner",
+  "type": "Table",
+  "question": "Who earns the most?",
+  "expected": "Ines Carvalho, 96,000",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 2.5,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "islands",
+  "type": "Table",
+  "question": "How many Adelie penguins live on each island?",
+  "expected": "Biscoe 44, Dream 56, Torgersen 52",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.5,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "islands-follow-up",
+  "type": "Follow-up",
+  "question": "And Gentoo?",
+  "expected": "124, all on Biscoe",
+  "answer": "Gentoo Linux is a source-based Linux distribution built using the Portage package management system, where the source code is compiled locally according to user preferences [1] [2].",
+  "right": false,
+  "error": false,
+  "problems": [
+   "missing: \\b124\\b",
+   "does not cite penguins.csv"
+  ],
+  "seconds": 21.7,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "web: en.wikipedia.org",
+   "web: wiki.gentoo.org"
+  ],
+  "sql": []
+ },
+ {
+  "id": "smoking",
+  "type": "Not in the documents",
+  "question": "What does the handbook say about smoking?",
+  "expected": "Not found",
+  "answer": "I couldn't find the answer in your documents.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 9.7,
+  "calls": 3,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "pension",
+  "type": "Not in the documents",
+  "question": "Does our company have a pension plan?",
+  "expected": "Not found",
+  "answer": "I couldn't find the answer in your documents or on the web.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 10.2,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ }
+]

@@ -43,7 +43,7 @@ def test_web_answer_has_a_link_and_the_supporting_sentence(index, llm, web):
 
 
 def test_web_is_searched_when_the_passages_dont_have_the_answer(index, llm, web):
-    web.results, llm.replies = RESULTS, [NOT_THERE, FOUND]
+    web.results, llm.replies = RESULTS, [NOT_THERE, NOT_THERE, FOUND]
     assert ask(llm, index, "What is the meal allowance on Mars?").sources[0].kind == "web"
 
 

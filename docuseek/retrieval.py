@@ -55,13 +55,37 @@ def merge_rankings(rankings: list[list[int]]) -> list[int]:
 
 
 def rerank(question: str, chunks: list[Chunk]) -> list[Hit]:
-    """Score each chunk against the question with the cross-encoder and keep the best ones."""
+    """Score each chunk against the question with the cross-encoder, best first."""
     scores = get_reranker().predict([(question, chunk.text) for chunk in chunks])
     hits = [Hit(chunk, float(score)) for chunk, score in zip(chunks, scores)]
-    return sorted(hits, key=lambda hit: hit.score, reverse=True)[: config.TOP_K]
+    return sorted(hits, key=lambda hit: hit.score, reverse=True)
 
 
-def search(index: DocumentIndex, question: str) -> list[Hit]:
-    """Run the full search for one question."""
+def mix_orders(hits: list[Hit], chunks: list[Chunk]) -> list[Hit]:
+    """Merge the reranker's order with the order before it, so that a wrong guess is less likely to hide the answer."""
+    by_chunk = {hit.chunk: hit for hit in hits}
+    first = [chunks.index(hit.chunk) for hit in hits]
+    return [by_chunk[chunks[i]] for i in merge_rankings([first, list(range(len(chunks)))])]
+
+
+def fill_gaps(index: DocumentIndex, hits: list[Hit]) -> list[Hit]:
+    """For a list that runs over several pages: if pages 13 and 15 match, read page 14 too, all in page order."""
+    found = {hit.chunk: hit for hit in hits}
+    pages = {(chunk.file_name, chunk.page) for chunk in found}
+    pages |= {(name, page + 1) for name, page in pages if (name, page + 2) in pages}
+    extra = [chunk for chunk in index.chunks if (chunk.file_name, chunk.page) in pages and chunk not in found]
+    lowest = min((hit.score for hit in hits), default=0.0)
+    found |= {chunk: Hit(chunk, lowest) for chunk in extra[: config.TOP_K_LIST - len(found)]}
+    return [found[chunk] for chunk in index.chunks if chunk in found]
+
+
+def search(index: DocumentIndex, question: str, is_list: bool = False) -> list[Hit]:
+    """Run the full search for one question. is_list is for questions like "list every unit"."""
     merged = merge_rankings([vector_search(index, question), keyword_search(index, question)])
-    return rerank(question, [index.chunks[p] for p in merged])
+    chunks = [index.chunks[p] for p in merged]
+    hits = rerank(question, chunks) if config.USE_RERANKER else [Hit(chunk, 0.0) for chunk in chunks]
+    if is_list:
+        return fill_gaps(index, hits[: config.TOP_K])
+    if hits[0].score < config.RERANK_UNSURE:
+        return mix_orders(hits, chunks)[: config.TOP_K_UNSURE]
+    return hits[: config.TOP_K]

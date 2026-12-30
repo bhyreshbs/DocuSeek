@@ -216,6 +216,8 @@ class Database:
             else:
                 [(low, high)] = db.execute(f"SELECT min({name}), max({name}) FROM {table.name}").fetchall()
                 detail = f"from {plain(low)} to {plain(high)}" + (f", in {column.unit}" if column.unit else "")
+            [(empty,)] = db.execute(f"SELECT COUNT(*) - COUNT({name}) FROM {table.name}").fetchall()
+            detail += f", {empty} empty ({column.name} IS NULL)" if empty else ""
             label = "" if column.label.lower() == column.name else f' (in the file: "{column.label[:60]}")'
             lines.append(f"{column.name} {column.type}{label}, {detail}")
             columns.append(column)

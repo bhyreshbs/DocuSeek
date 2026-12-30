@@ -33,6 +33,7 @@ Words like "those" or "them" mean the same rows as before, so keep every WHERE c
 CALCULATION = re.compile(
     r"\b(how (many|much)|total|sum|average|mean|median|most|least|highest|lowest|largest|smallest|biggest|best|worst|top|"
     r"compare|per|each|count|percent(age)?|share|growth|trend|rank|more than|less than|over|under|between)\b", re.I)
+REFERS_BACK = re.compile(r"\b(it|its|they|them|their|that|those|this|these|one|ones|he|she|his|her|him)\b", re.I)
 GENERIC = {"name", "id", "date", "year", "month", "day", "type", "number", "code", "column", "table", "sheet", "data",
            "file", "start", "end", "the", "and", "for", "of", "in", "per", "to", "a"}
 
@@ -65,11 +66,23 @@ def is_about_tables(question: str, tables: list[Table]) -> bool:
     return clear > 0 or (weak > 0 and bool(CALCULATION.search(question)))
 
 
-def table_part(question: str, tables: list[Table]) -> str:
-    """Keep the part of a two-part question that is about tables: "What is the allowance and how many people work in Sales?" """
+def split_question(question: str, tables: list[Table]) -> tuple[str, str]:
+    """Split a two-part question into the part for the PDFs and the part for the tables:
+    "What is the allowance and how many people work in Sales?"
+
+    If there is nothing to split, both are the whole question. That includes "...and which region sold the most of them?",
+    because the second part means nothing without the first.
+    """
     parts = re.split(r"\s+and\s+(?=(?:how|what|which|who|when|where)\b)|[?;]\s+", question, flags=re.I)
     about = [part for part in parts if is_about_tables(part, tables)]
-    return " and ".join(about) if 0 < len(about) < len(parts) else question
+    other = [part for part in parts if part not in about]
+    if not about or not other or any(REFERS_BACK.search(part) for part in parts[1:]):
+        return question, question
+    return " and ".join(other), " and ".join(about)
+
+
+def table_part(question: str, tables: list[Table]) -> str:
+    return split_question(question, tables)[1]
 
 
 def describe(question: str, tables: list[Table]) -> str:
@@ -83,6 +96,22 @@ def describe(question: str, tables: list[Table]) -> str:
         used += len(text)
         parts.append(f'<table name="{table.name}" file="{escape(table.title)}" rows="{table.rows}">\n{text}\n</table>')
     return "\n".join(parts)
+
+
+def not_added_up_hint(question: str, sql: str, tables: list[Table]) -> str:
+    """Find a common mistake: "which month had the lowest revenue" answered with the lowest single row of any month.
+
+    Returns an explanation for the LLM, or "" if the query is fine.
+    """
+    if re.search(r"\b(GROUP\s+BY|DISTINCT|SUM|AVG|COUNT|MIN|MAX)\b", sql, re.I) or not re.search(r"\bORDER\s+BY\b", sql, re.I):
+        return ""
+    asked = words(" ".join(re.findall(r"\b(?:which|what)\s+(\w+)", question, re.I)))
+    for table in tables:
+        for column in table.columns:
+            if column.repeats and asked & words(column.label) and re.search(rf"\b{re.escape(column.name)}\b", sql, re.I):
+                return (f"{column.name} has many rows for each value, and this query looks at single rows. "
+                        f"Add up the rows of each {column.name} first: SELECT {column.name}, SUM(...) ... GROUP BY {column.name} ORDER BY ... LIMIT 5")
+    return ""
 
 
 def search_tables(
@@ -102,16 +131,18 @@ def search_tables(
         f"<question>\n{escape(question, quote=False)}\n</question>"
         + (FOLLOW_UP_REMINDER if history else "")
     )
-    request = prompt
+    request, warned = prompt, False
     for _ in range(3):
         reply = ask_json(provider, SQL_PROMPT, request, SqlQuery)
         if not (reply.answerable and reply.sql.strip()):
             return None
         try:
             result = database.query(reply.sql, tables)
-            if any(value is not None for row in result.rows for value in row):
+            hint = "" if warned else not_added_up_hint(question, reply.sql, result.tables)
+            if not hint and any(value is not None for row in result.rows for value in row):
                 return result
-            problem = "The query found nothing. Check the filters against the values listed."
+            warned = warned or bool(hint)  # said only once, because the question may really be about single rows
+            problem = hint or "The query found nothing. Check the filters against the values listed."
         except SqlError as error:
             problem = str(error)
         request = f"{prompt}\n\nYou wrote this query:\n{reply.sql}\n\nIt didn't work: {problem[:600]}\nWrite a corrected query."

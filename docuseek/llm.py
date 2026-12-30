@@ -63,7 +63,9 @@ class GeminiProvider:
             except LLMError as error:
                 if _status(error.__cause__) in (400, 401, 403):
                     raise  # a problem with the key or the request, so another model won't help
-                self._paused[model] = (time.monotonic() + config.GEMINI_PAUSE_SECONDS, error)
+                quick = _status(error.__cause__) is not None  # Google replied, so trying again soon costs little time
+                pause = config.GEMINI_SHORT_PAUSE_SECONDS if quick else config.GEMINI_PAUSE_SECONDS
+                self._paused[model] = (time.monotonic() + pause, error)
                 problem = problem or error
         raise problem
 

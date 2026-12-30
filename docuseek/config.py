@@ -10,11 +10,13 @@ ENV_FILE = Path(__file__).parent.parent / ".env"
 APP_NAME = "DocuSeek"
 
 # Cloud LLM
-# Tried in this order. The second one is lighter, has its own free limit, and is often up when the first is overloaded.
-GEMINI_MODELS = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
+# Tried in this order. On 29 and 30 December 2026 the free 3.8 Flash only gave errors and timeouts, while Flash-Lite
+# answered in seconds, so Flash-Lite comes first. Each model has its own free limit.
+GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 GEMINI_THINKING_LEVEL = "low"
 GEMINI_TIMEOUT_SECONDS = 12  # per model
-GEMINI_PAUSE_SECONDS = 300  # how long a model that failed is skipped
+GEMINI_PAUSE_SECONDS = 300  # how long a model that timed out is skipped, so the wait above isn't repeated
+GEMINI_SHORT_PAUSE_SECONDS = 20  # after a quick error such as "overloaded", which often passes soon
 
 # Private LLM, on this laptop. The first request also loads the model, which can take over a minute.
 OLLAMA_URL = "http://127.0.0.1:11434"
@@ -39,12 +41,18 @@ CHUNK_OVERLAP_TOKENS = 50
 # Retrieval
 CANDIDATES = 20  # merged FAISS + BM25 results sent to the reranker
 TOP_K = 5  # chunks sent to the LLM
+TOP_K_RETRY = 3  # for a second look when the answer wasn't found: fewer passages distract a small model less
+TOP_K_UNSURE = 8  # when even the best chunk scores below RERANK_UNSURE
+TOP_K_LIST = 12  # at most, for "list every..." questions, which also read the pages between the best ones
+USE_RERANKER = True  # evaluation/run.py turns it off to measure what the reranker adds
 RRF_K = 60  # standard constant for reciprocal rank fusion
 
 # The reranker gives raw scores, not 0-1. Below this, passages probably don't fit, so tables are tried first.
 # Vague but fair questions can score this low too, so a low score never means "not in the documents":
 # the LLM evidence check decides that.
 RERANK_THRESHOLD = -10.0
+# Below this, the reranker is guessing (it is weak on lists and tables of contents), so its order is mixed with the first one.
+RERANK_UNSURE = 0.0
 OVERVIEW_PASSAGES = 8  # for questions about a whole file, such as "What is this document about?"
 
 # Chat
@@ -60,7 +68,7 @@ TABLE_PROMPT_CHARS = 10_000  # room for table descriptions, so they fit in OLLAM
 WEB_RESULTS = 6
 WEB_SITE_TIMEOUT_SECONDS = 6  # per search site
 WEB_TIMEOUT_SECONDS = 15  # for the whole search
-WEB_PREVIEW_CHARS = 700
+WEB_PREVIEW_CHARS = 1800  # long enough for a Wikipedia introduction, which holds the main facts
 WEB_PAGES = 3  # pages to open
 WEB_PAGE_TIMEOUT_SECONDS = 4
 WEB_PAGE_WORDS = 2000  # how far to read each page

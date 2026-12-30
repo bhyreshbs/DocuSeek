@@ -39,6 +39,11 @@ Answer in one full sentence that includes the exact number from the table_result
 "Paris had the most visitors, with 1,200 [1]." For a list, give each name with its number."""
 
 
+# For a follow-up like "And in Europe?", whose table_result may be a single number without a name
+TABLE_FOLLOW_UP = """
+- A question with a table_result is always answerable, unless the rows are clearly about something else."""
+
+
 WEB_PROMPT = """You answer questions using only the numbered web results you are given.
 
 - Set answerable to true only if the results state the answer. Never use outside knowledge and never guess.
@@ -114,8 +119,40 @@ def answer_from_evidence(
 ) -> EvidenceAnswer:
     """Ask for an answer, then check that it cites passages that really exist. A table result is the last passage."""
     system = SYSTEM_PROMPT + TABLE_PROMPT if table else SYSTEM_PROMPT
-    reply = ask_json(provider, system, build_prompt(question, hits, history, table, overview), EvidenceAnswer)
+    if table and not hits and history:
+        # The small model often rejected a correct number here. Seeing both questions together fixed that.
+        system += TABLE_FOLLOW_UP
+        question, history = f'{question} (This follows the question: "{history[-1][0]}")', []
+    prompt = build_prompt(question, hits, history, table, overview)
+    reply = ask_json(provider, system, prompt, EvidenceAnswer)
+    if reply.answerable and not reply.answer.strip():  # small models sometimes say yes and then write nothing
+        reply = ask_json(provider, system, f"{prompt}\n\nWrite your answer in the answer field. Don't leave it empty.", EvidenceAnswer)
+    if table and not overview and wrong_numbers(reply.answer, question, hits, table):
+        reply = ask_json(provider, system, f"{prompt}\n\nYour last answer was wrong: {reply.answer}\nCopy every number exactly from the table_result.", EvidenceAnswer)
+        if not reply.answerable or wrong_numbers(reply.answer, question, hits, table):
+            return _plain_result(table, len(hits) + 1)
     return _checked(reply, len(hits) + bool(table))
+
+
+def _plain_result(result: Result, number: int) -> EvidenceAnswer:
+    """Show the rows as they are, for when the LLM can't put them into a correct sentence."""
+    rows = [", ".join(f"{column}: {value}" for column, value in zip(result.columns, row)) for row in result.rows[:5]]
+    return EvidenceAnswer(answerable=True, answer=f"This is what your table shows: {'; '.join(rows)} [{number}].", sources=[number])
+
+
+def wrong_numbers(answer: str, question: str, hits: list[Hit], result: Result) -> list[float]:
+    """Return the numbers in an answer that aren't in the table result, the passages or the question. Rounding is fine."""
+
+    def numbers(text: str) -> list[str]:
+        return re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3})", "", text))
+
+    sql = re.sub(r"\bLIMIT\s+\d+", "", result.sql, flags=re.I)
+    cells = " ".join(str(value) for row in result.rows for value in row)
+    known = [float(n) for n in numbers(" ".join([cells, question, sql, *(hit.chunk.text for hit in hits)]))]
+    known += [value * 100 for value in known]  # a share of 0.53 may be written as 53%
+    known += [len(result.rows)] * (len(result.rows) > 1)  # "3 offices" may count the rows
+    text = re.sub(r"(^|\s)\d{1,2}[.)]\s", " ", CITATION.sub("", answer))  # the "1." of a numbered list isn't a fact
+    return [float(n) for n in numbers(text) if not any(abs(round(k, len(n.partition(".")[2])) - float(n)) < 1e-9 for k in known)]
 
 
 def answer_from_web(

@@ -20,3 +20,6 @@ __pycache__/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Evaluation: a PDF that isn't ours to publish
+evaluation/data/*.pdf

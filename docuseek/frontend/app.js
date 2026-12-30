@@ -10,6 +10,7 @@ const pick = id => document.getElementById(id);
 /* ---------- Talking to Streamlit ---------- */
 const post = (type, data) => parent.postMessage({ isStreamlitMessage: true, type, ...data }, '*');
 const UPDATE_MS = 200;      // how often to ask for progress while something is running
+const LOST_MS = 3000;       // how long to wait for an answer before asking again
 let waiting = [];          // events Python hasn't confirmed yet
 let partsSeen = 0;         // the last document parts received, so Python can drop them
 let lastEvent = Date.now(); // event numbers only go up, even after a reload
@@ -32,13 +33,22 @@ function send(type, data = {}) {
 }
 
 /* Every message makes Python handle the waiting events and send back the newest state */
+let askedAt = 0; // when the last message was sent, or 0 once it is answered
 function sync() {
+  askedAt = performance.now();
   post('streamlit:setComponentValue', { value: { session: sessionId, events: waiting, partsSeen, time: performance.now() }, dataType: 'json' });
 }
-setInterval(() => { if (state?.busy && !waiting.length) sync(); }, UPDATE_MS);
+/* Streamlit drops the update it is working on when a new message arrives. So wait for each answer before asking
+   again, or a busy laptop would never finish one and the screen would freeze. After 3 seconds the answer is lost. */
+setInterval(() => {
+  const limit = waiting.some(e => e.type === 'upload') ? 20 * LOST_MS : LOST_MS; // a large file needs time to arrive
+  const lost = askedAt && performance.now() - askedAt > limit;
+  if (lost || (state?.busy && !askedAt)) sync();
+}, UPDATE_MS);
 
 addEventListener('message', event => {
   if (event.source !== parent || event.data.type !== 'streamlit:render') return;
+  askedAt = 0;
   if (!event.data.args.state) return sync(); // Python asks which session this is
   const opened = !state;
   state = event.data.args.state;

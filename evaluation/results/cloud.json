@@ -1,0 +1,697 @@
+[
+ {
+  "id": "pdf-number",
+  "type": "PDF fact",
+  "question": "What is the daily meal allowance for international trips?",
+  "expected": "$80 (handbook page 3)",
+  "answer": "The daily meal allowance for international trips is $80 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 4.3,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "pdf-rule",
+  "type": "PDF fact",
+  "question": "Can I fly business class on a 10 hour flight?",
+  "expected": "No, never. Premium economy is the most that is allowed (handbook page 3)",
+  "answer": "Business class is not reimbursed under any circumstances [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.3,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "pdf-wording",
+  "type": "PDF fact",
+  "question": "How many weeks of parental leave does the second parent get?",
+  "expected": "8 weeks (handbook page 2)",
+  "answer": "The secondary caregiver receives 8 weeks of paid parental leave [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.1,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p2"
+  ],
+  "sql": []
+ },
+ {
+  "id": "pdf-follow-up",
+  "type": "Follow-up",
+  "question": "And the main caregiver?",
+  "expected": "26 weeks (handbook page 2)",
+  "answer": "The primary caregiver receives 26 weeks of paid parental leave [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.1,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p2"
+  ],
+  "sql": []
+ },
+ {
+  "id": "pdf-count",
+  "type": "Count or list in a PDF",
+  "question": "How many products have a warranty, and how long is each one?",
+  "expected": "3: Ridgeline tent 5 years, Switchback backpack 10, Ember stove 2 (handbook page 5)",
+  "answer": "There are three products with a warranty: the Ridgeline tent has a five-year warranty, the Switchback backpack has a ten-year warranty, and the Ember camp stove has a two-year warranty [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 10.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p5"
+  ],
+  "sql": []
+ },
+ {
+  "id": "syllabus-lab",
+  "type": "Vague question",
+  "question": "Is there any lab work in the syllabus?",
+  "expected": "Yes: Experimental Skills in Physics (page 6) and Practical Chemistry (page 12)",
+  "answer": "Yes, experimental skills and lab work are included in the syllabus, such as using vernier calipers, screw gauges, metre scales, and conducting various physics and chemistry experiments [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.4,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p6"
+  ],
+  "sql": []
+ },
+ {
+  "id": "syllabus-detail",
+  "type": "PDF fact",
+  "question": "Which titrations are in the chemistry syllabus?",
+  "expected": "Oxalic acid vs KMnO4 and Mohr's salt vs KMnO4 (page 12)",
+  "answer": "The titrations included in the chemistry syllabus are Oxalic acid vs KMnO₄ and Mohr's salt vs KMnO₄ [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 4.2,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p12"
+  ],
+  "sql": []
+ },
+ {
+  "id": "syllabus-count",
+  "type": "Count or list in a PDF",
+  "question": "How many units and concepts does Physics have in the syllabus?",
+  "expected": "20 units and 264 concepts (page 1)",
+  "answer": "Physics has 20 units and 264 concepts [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.3,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p1"
+  ],
+  "sql": []
+ },
+ {
+  "id": "syllabus-list",
+  "type": "Count or list in a PDF",
+  "question": "List every unit in the Biology syllabus.",
+  "expected": "All 10 units, from Diversity in the Living World to Ecology and Environment (pages 13 to 17)",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 8.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "whole-file",
+  "type": "Whole file",
+  "question": "What is NEET-UG-Syllabus.pdf about?",
+  "expected": "The NEET (UG) exam syllabus: Physics, Chemistry and Biology",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.1,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "whole-file-vague",
+  "type": "Whole file",
+  "question": "Summarise the handbook",
+  "expected": "Bluepeak's employee handbook: leave, travel, remote work, warranty",
+  "answer": "The Bluepeak Outdoors employee handbook outlines company information, values, and policies effective from January 2026 [1]. It covers leave and time off, business travel and expenses, remote work rules and equipment, and product warranty and return guidelines [1] [2] [3] [4] [5].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 9.0,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p1",
+   "bluepeak_handbook.pdf p2",
+   "bluepeak_handbook.pdf p3",
+   "bluepeak_handbook.pdf p4",
+   "bluepeak_handbook.pdf p5"
+  ],
+  "sql": []
+ },
+ {
+  "id": "table-top",
+  "type": "Table",
+  "question": "Which region had the highest revenue?",
+  "expected": "Canada, 430,914",
+  "answer": "Canada had the highest revenue, with 430,914 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 7.9,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT region, SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nGROUP BY region\nORDER BY total_revenue DESC\nLIMIT 5"
+  ]
+ },
+ {
+  "id": "table-filter",
+  "type": "Table",
+  "question": "What was the total revenue of the Ridgeline tent in India?",
+  "expected": "227,154",
+  "answer": "The total revenue of the Ridgeline tent in India was 227,154 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 7.6,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nWHERE product = 'Ridgeline tent' AND region = 'India'"
+  ]
+ },
+ {
+  "id": "table-follow-up",
+  "type": "Follow-up",
+  "question": "And in Europe?",
+  "expected": "230,622",
+  "answer": "The total revenue of the Ridgeline tent in Europe was 230,622 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 11.9,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nWHERE product = 'Ridgeline tent' AND region = 'Europe'"
+  ]
+ },
+ {
+  "id": "table-join",
+  "type": "Table",
+  "question": "Which department spends the largest share of its budget on salaries?",
+  "expected": "Finance, 53.33%",
+  "answer": "Finance spends the largest share of its budget on salaries, with 53.3333 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 17.8,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_staff.xlsx, Employees",
+   "bluepeak_staff.xlsx, Budgets"
+  ],
+  "sql": [
+   "SELECT t1.department, total_salary * 100.0 / budget_2026_usd AS salary_share_percentage\nFROM (SELECT department, SUM(salary_usd) AS total_salary\nFROM bluepeak_staff_employees\nGROUP BY department) AS t1\nJOIN bluepeak_staff_budgets AS t2 ON t1.department = t2.department\nORDER BY salary_share_percentage DESC\nLIMIT 5"
+  ]
+ },
+ {
+  "id": "table-average",
+  "type": "Table",
+  "question": "What is the average body mass of each penguin species?",
+  "expected": "Adelie 3,700.66 g, Chinstrap 3,733.09 g, Gentoo 5,076.02 g",
+  "answer": "The average body mass is 5076.02 for Gentoo, 3733.09 for Chinstrap, and 3700.66 for Adelie [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 11.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "penguins.csv"
+  ],
+  "sql": [
+   "SELECT species, ROUND(AVG(body_mass_g), 2) AS average_body_mass\nFROM penguins\nGROUP BY species"
+  ]
+ },
+ {
+  "id": "table-gaps",
+  "type": "Table",
+  "question": "How many penguins have no sex recorded?",
+  "expected": "11",
+  "answer": "11 penguins have no sex recorded [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.5,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "penguins.csv"
+  ],
+  "sql": [
+   "SELECT COUNT(*) AS penguin_count\nFROM penguins\nWHERE sex IS NULL"
+  ]
+ },
+ {
+  "id": "pdf-and-table",
+  "type": "PDF and table",
+  "question": "What is the hotel limit per night and how many employees in the staff list work in Porto?",
+  "expected": "$160 (or $220 in high-cost cities) and 3 employees",
+  "answer": "Hotels should cost no more than $160 a night, or $220 a night in cities on the high-cost list in Trailhead [1], and 3 employees in the staff list work in Porto [2].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 6.3,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3",
+   "bluepeak_staff.xlsx, Employees"
+  ],
+  "sql": [
+   "SELECT COUNT(*) AS employee_count\nFROM bluepeak_staff_employees\nWHERE office = 'Porto'"
+  ]
+ },
+ {
+  "id": "missing-leave",
+  "type": "Not in the documents",
+  "question": "How many days of bereavement leave do I get?",
+  "expected": "Not found: the handbook doesn't mention it",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 15.5,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "missing-salary",
+  "type": "Not in the documents",
+  "question": "What is the CEO's salary?",
+  "expected": "Not found: no file names a CEO",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.3,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "web",
+  "type": "Web",
+  "question": "Who won the 2022 FIFA World Cup?",
+  "expected": "Argentina, from the web",
+  "answer": "Argentina won the 2022 FIFA World Cup, defeating France in the final [1] [2].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.8,
+  "calls": 4,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "web: en.wikipedia.org",
+   "web: britannica.com"
+  ],
+  "sql": []
+ },
+ {
+  "id": "notice",
+  "type": "PDF fact",
+  "question": "How early do I have to ask for a sabbatical?",
+  "expected": "At least four months before it starts (handbook page 2)",
+  "answer": "A sabbatical must be agreed with the department head at least four months before it starts [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.0,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p2"
+  ],
+  "sql": []
+ },
+ {
+  "id": "late",
+  "type": "PDF fact",
+  "question": "What happens if I hand in my receipts 70 days after a trip?",
+  "expected": "The claim is rejected, because that is after 60 days (handbook page 3)",
+  "answer": "Claims submitted after 60 days are rejected [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.0,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "joiner",
+  "type": "Count or list in a PDF",
+  "question": "List everything a new joiner is given.",
+  "expected": "A laptop, a monitor and a $400 home office budget (handbook page 4)",
+  "answer": "New employees receive a laptop, a monitor, and a one-time home office budget of $400 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.1,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p4"
+  ],
+  "sql": []
+ },
+ {
+  "id": "repair",
+  "type": "PDF fact",
+  "question": "Who runs the repair workshop?",
+  "expected": "Duarte Nunes, in Porto (handbook page 5)",
+  "answer": "Duarte Nunes leads the Porto workshop, which handles repairs [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.2,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p5"
+  ],
+  "sql": []
+ },
+ {
+  "id": "repair-follow-up",
+  "type": "Follow-up",
+  "question": "How long does it take them to fix something?",
+  "expected": "12 working days (handbook page 5)",
+  "answer": "A typical repair takes 12 working days [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.5,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p5"
+  ],
+  "sql": []
+ },
+ {
+  "id": "families",
+  "type": "Count or list in a PDF",
+  "question": "Which plant families do I have to learn for NEET?",
+  "expected": "Malvaceae, Cruciferae, Leguminosae, Compositae and Gramineae (page 13)",
+  "answer": "The plant families to learn for NEET are Malvaceae, Cruciferae, Leguminosae, Compositae, and Gramineae [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.4,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p13"
+  ],
+  "sql": []
+ },
+ {
+  "id": "list",
+  "type": "Count or list in a PDF",
+  "question": "What are all the units in Physics?",
+  "expected": "All 20 units, from Physics and Measurement to Experimental Skills (pages 1 to 6)",
+  "answer": "The units in Physics are Physics and Measurement, Kinematics, Laws of Motion, and Work, Energy and Power [1]. (I read the 9 best passages, not the whole file, so check that nothing is missing.)",
+  "right": false,
+  "error": false,
+  "problems": [
+   "missing: rotational",
+   "missing: gravitation",
+   "missing: solids",
+   "missing: thermodynamics",
+   "missing: kinetic theory",
+   "missing: oscillations",
+   "missing: electrostatics",
+   "missing: current electricity",
+   "missing: magnet",
+   "missing: induction",
+   "missing: electromagnetic waves",
+   "missing: optics",
+   "missing: dual nature",
+   "missing: atoms",
+   "missing: electronic devices",
+   "missing: experimental skills"
+  ],
+  "seconds": 4.1,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p1"
+  ],
+  "sql": []
+ },
+ {
+  "id": "summary",
+  "type": "Whole file",
+  "question": "Give me a quick summary of the syllabus",
+  "expected": "The NEET (UG) syllabus: Physics, Chemistry and Biology",
+  "answer": "The document outlines the NEET (UG) syllabus published by the National Medical Commission, detailing various units and concepts for the exam [1]. It covers topics across Physics, Chemistry, and Biology, ranging from mechanics, optics, and thermodynamics to cell biology, biotechnology, and ecology [1] [2] [3] [4] [5].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.3,
+  "calls": 1,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p1",
+   "NEET-UG-Syllabus.pdf p3",
+   "NEET-UG-Syllabus.pdf p5",
+   "NEET-UG-Syllabus.pdf p13",
+   "NEET-UG-Syllabus.pdf p17"
+  ],
+  "sql": []
+ },
+ {
+  "id": "lowest",
+  "type": "Table",
+  "question": "Which month brought in the least money?",
+  "expected": "September 2025, 92,937",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 3.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "earner",
+  "type": "Table",
+  "question": "Who earns the most?",
+  "expected": "Ines Carvalho, 96,000",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.1,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "islands",
+  "type": "Table",
+  "question": "How many Adelie penguins live on each island?",
+  "expected": "Biscoe 44, Dream 56, Torgersen 52",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 13.9,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "islands-follow-up",
+  "type": "Follow-up",
+  "question": "And Gentoo?",
+  "expected": "124, all on Biscoe",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.1,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "smoking",
+  "type": "Not in the documents",
+  "question": "What does the handbook say about smoking?",
+  "expected": "Not found",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 7.6,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "pension",
+  "type": "Not in the documents",
+  "question": "Does our company have a pension plan?",
+  "expected": "Not found",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.4,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ }
+]

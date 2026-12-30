@@ -1,0 +1,221 @@
+[
+ {
+  "id": "car",
+  "type": "PDF fact",
+  "question": "How much do I get per km if I use my own car?",
+  "expected": "$0.45 (handbook page 3)",
+  "answer": "You get $0.45 per kilometre [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.2,
+  "calls": 1,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "stolen",
+  "type": "PDF fact",
+  "question": "My laptop was stolen, what now?",
+  "expected": "Report it to security within four hours (handbook page 4)",
+  "answer": "Report it to security@bluepeak.example within four hours of noticing. The security team can lock and erase the device remotely [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.0,
+  "calls": 1,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p4"
+  ],
+  "sql": []
+ },
+ {
+  "id": "founders",
+  "type": "PDF fact",
+  "question": "Who started the company and when?",
+  "expected": "Mara Lindqvist and Tomas Reyes in 2011 (handbook page 1)",
+  "answer": "The company was founded in 2011 by Mara Lindqvist and Tomas Reyes [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.5,
+  "calls": 1,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p1"
+  ],
+  "sql": []
+ },
+ {
+  "id": "gene-therapy",
+  "type": "PDF fact",
+  "question": "Does the syllabus cover gene therapy?",
+  "expected": "Yes, under Biotechnology (page 17)",
+  "answer": "Yes, the syllabus covers gene therapy [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.7,
+  "calls": 1,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p17"
+  ],
+  "sql": []
+ },
+ {
+  "id": "metre-bridge",
+  "type": "PDF fact",
+  "question": "What do I measure with a metre bridge?",
+  "expected": "The resistivity of a wire (page 6)",
+  "answer": "You can measure the resistance of a wire using a metre bridge [1].",
+  "right": false,
+  "error": false,
+  "problems": [
+   "does not cite NEET-UG-Syllabus.pdf p6"
+  ],
+  "seconds": 8.9,
+  "calls": 1,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p4"
+  ],
+  "sql": []
+ },
+ {
+  "id": "backpacks",
+  "type": "Table",
+  "question": "How many backpacks were sold in Canada?",
+  "expected": "846",
+  "answer": "846 backpacks were sold in Canada [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 15.7,
+  "calls": 2,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT SUM(CASE WHEN product = 'Switchback backpack' AND region = 'Canada' THEN units_sold ELSE 0 END) AS backpacks_sold\nFROM bluepeak_sales_2025"
+  ]
+ },
+ {
+  "id": "first-joiner",
+  "type": "Table",
+  "question": "Which employee joined first?",
+  "expected": "Ines Carvalho, 2013",
+  "answer": "Ines Carvalho joined first [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 18.8,
+  "calls": 4,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_staff.xlsx, Employees"
+  ],
+  "sql": [
+   "SELECT name\nFROM bluepeak_staff_employees\nORDER BY start_year ASC\nLIMIT 1"
+  ]
+ },
+ {
+  "id": "budgets",
+  "type": "Table",
+  "question": "Compare the budgets of Sales and Design",
+  "expected": "Sales 275,000 and Design 310,000",
+  "answer": "The Design department has a budget of $310,000 while the Sales department has a budget of $275,000 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 12.0,
+  "calls": 2,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "bluepeak_staff.xlsx, Budgets"
+  ],
+  "sql": [
+   "SELECT department, budget_2026_usd AS budget\nFROM bluepeak_staff_budgets\nWHERE department IN ('Sales', 'Design')\nORDER BY department"
+  ]
+ },
+ {
+  "id": "heaviest",
+  "type": "Table",
+  "question": "What species was the heaviest penguin and how much did it weigh?",
+  "expected": "Gentoo, 6,300 g",
+  "answer": "The heaviest penguin species was Gentoo, weighing 6300 grams [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 9.2,
+  "calls": 2,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "penguins.csv"
+  ],
+  "sql": [
+   "SELECT species, MAX(body_mass_g) AS max_body_mass\nFROM penguins\nGROUP BY species\nORDER BY max_body_mass DESC\nLIMIT 1"
+  ]
+ },
+ {
+  "id": "lightest",
+  "type": "Follow-up",
+  "question": "And the lightest?",
+  "expected": "Chinstrap, 2,700 g",
+  "answer": "The lightest penguin species is the Chinstrap at 2700 grams [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 12.3,
+  "calls": 2,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [
+   "penguins.csv"
+  ],
+  "sql": [
+   "SELECT species, MIN(body_mass_g) AS min_body_mass\nFROM penguins\nWHERE body_mass_g IS NOT NULL\nGROUP BY species\nORDER BY min_body_mass ASC\nLIMIT 5"
+  ]
+ },
+ {
+  "id": "dress-code",
+  "type": "Not in the documents",
+  "question": "What is the dress code at our office?",
+  "expected": "Not found",
+  "answer": "I couldn't find the answer in your documents or on the web.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 20.7,
+  "calls": 4,
+  "models": [
+   "qwen3.5:4b-q4_K_M"
+  ],
+  "cites": [],
+  "sql": []
+ }
+]

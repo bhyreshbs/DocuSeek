@@ -172,3 +172,9 @@ def test_description_warns_about_total_rows_and_shows_values():
     [table] = database.add("x.csv", load_sheets(b"region,amount\nNorth,5\nSouth,7\nTotal,12\n", "x.csv"))
     assert "values: North, South, Total" in table.description
     assert "WHERE region <> 'Total'" in table.description
+
+
+def test_description_counts_empty_cells():
+    [table] = Database().add("birds.csv", load_sheets(b"species,sex,mass\nAdelie,male,3750\nAdelie,NA,NA\nGentoo,,5000\n", "birds.csv"))
+    assert "2 empty (sex IS NULL)" in table.description and "1 empty (mass IS NULL)" in table.description
+    assert "species VARCHAR" in table.description and "species IS NULL" not in table.description

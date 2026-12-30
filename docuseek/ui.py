@@ -32,4 +32,5 @@ def main() -> None:
         return
     session = get_session(message["session"])
     session.handle(message.get("events", []), message.get("partsSeen", 0))
-    page(state=session.view(), key="page")
+    # Streamlit sends nothing when no value has changed. The time makes every reply new, so the page knows it arrived.
+    page(state=session.view(), reply_to=message.get("time"), key="page")

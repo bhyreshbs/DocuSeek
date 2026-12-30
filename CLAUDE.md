@@ -45,9 +45,9 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - The small model makes silent mistakes, so the code helps it: column values in the prompt, "repeats" marks, a check for double counting in joins, two chances to correct a query, and earlier chat only for real follow-ups. Always compare totals with pandas when changing a prompt.
   - Table answers take two LLM calls, about 6 to 16 s in Private mode.
 - [x] Gemini as the main model, Ollama as the backup (the user's decision, 29 December 2026, after adding a key to `.env`):
-  - Cloud mode tries `gemini-3.8-flash`, then `gemini-3.5-flash-lite`, then the laptop model. The answer says when the laptop model wrote it. Private never falls back to the cloud.
-  - A Gemini model that fails is skipped for 5 minutes (`GEMINI_PAUSE_SECONDS`), so its 12 s timeout isn't paid on every question. The laptop model is loaded when the app opens, also in Cloud mode, because loading it takes 30 to 60 s.
-  - On 29 December 3.8 Flash gave only 503 errors and timeouts, and the answers I could trace came from 3.5 Flash-Lite. Test 3.8 Flash in Phase 7, and test both Cloud and Private.
+  - Cloud mode tries `gemini-3.5-flash-lite`, then `gemini-3.8-flash`, then the laptop model (order swapped in Phase 7). The answer says when the laptop model wrote it. Private never falls back to the cloud.
+  - A Gemini model that fails is skipped for 5 minutes after a timeout (`GEMINI_PAUSE_SECONDS`), or 20 s after a quick error, so its 12 s timeout isn't paid on every question. The laptop model is loaded when the app opens, also in Cloud mode, because loading it takes 30 to 60 s.
+  - On 29 December 3.8 Flash gave only 503 errors and timeouts, and the answers I could trace came from 3.5 Flash-Lite. It was no better on 30 December.
   - Tests never read the real `.env` (see `tests/conftest.py`).
 - [x] Phase 6, web search: runs only when the documents don't have the answer, and only the question (plus the previous question for a follow-up) goes online. Tested with real searches and the private model, and with the internet cut off.
   - `ddgs` was blocked after about 40 quick searches on 29 December, so Wikipedia's official search is the backup. Don't run many real searches in a row, above all before the demo. "No results found" from `ddgs` often means blocked.
@@ -57,19 +57,16 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Tests never go online (the `web` fixture in `tests/conftest.py`).
   - Bug the user found: "What is <file> about?" went to the web, because the rerank cutoff hid the document from the LLM. Now `overview.py` handles whole-file questions, a low score never skips the LLM, and questions that point at the user's files never go online. Lesson: test with files other than the samples, and include vague questions in Phase 7.
 - [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "New chat" clears the chat and keeps the documents.
-- [ ] Phase 7, test: about 15 questions, both providers, with and without reranking
+- [x] Phase 7, test (30 December 2026): 46 questions, 11 of them not used for tuning. Script and questions are in `evaluation/`, results and known misses in `evaluation/results/README.md`.
+  - Private 41 of 46 with reranking and 39 without. Cloud got 38 of the 40 it answered; Gemini was overloaded for the other 6.
+  - Open: with the private model, "And in Europe?" after "What was the total revenue of the Ridgeline tent in India?" fails every time, because it declines to write the SQL. Answers changed after the last edits to `router.py` and `table_search.py`, so rerun the evaluation after any change there.
+  - The page waits for each reply before it asks again (`sync()` in `app.js`), because Streamlit drops the update it is working on when a new message arrives. Checked in Chrome with the private model running: longest gap 0.5 s.
+  - `evaluation/data/NEET-UG-Syllabus.pdf` isn't ours to publish, so git ignores it, and `run.py` skips its questions when it is missing.
 - [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
 
 ### Resume here
 
-Paused on 29 December 2026 after Phase 6. Everything is committed and 193 tests passed in the last full run. The user will say when to start Phase 7.
-
-Phase 7 plan:
-
-1. Write about 15 questions with known answers: PDF facts, tables, PDF and table together, follow-ups, whole-file questions, "not in the documents", and the known weak spots: "list every ..." in a long PDF (only 5 passages are read, 8 for a summary), counting in a PDF, "Can I fly business class on a 10 hour flight?", "is there any lab" on a syllabus. Use at least one file that isn't a sample. Check table answers with pandas.
-2. Measure accuracy and time for Private with and without reranking, and Cloud with reranking. There is no switch for reranking yet.
-3. Save the questions and the script in the project. Report failures too, fix what is possible, and run again.
-4. Cloud: ask each question only once, because free requests are limited, and note which Gemini model answered. Ask few web questions, with pauses, or the search sites block the app.
+Phase 7 was committed on 30 December 2026, and 225 tests passed. Next: decide whether to fix the open follow-up problem above, then start Phase 8 when the user says so.
 
 Phase 8 also has to settle whether `docuseek-ui.html` is committed, and check that no key is in the git history.
 
@@ -86,7 +83,7 @@ Windows note: Controlled Folder Access stops Python from writing inside `Documen
 | Part | Choice |
 |---|---|
 | UI | Streamlit, showing the user's own HTML design as a custom component |
-| Cloud LLM (default only when a key is set) | Gemini 3.8 Flash (`gemini-3.8-flash`), then 3.5 Flash-Lite, low thinking, through the Interactions API with `store=False` |
+| Cloud LLM (default only when a key is set) | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`), then 3.8 Flash (`gemini-3.8-flash`), low thinking, through the Interactions API with `store=False` |
 | Private LLM | `qwen3.5:4b-q4_K_M` through Ollama, thinking off, `num_ctx` 8192. The user picks Cloud or Private. It is also the backup when Gemini fails; never switch from Private to Cloud |
 | PDF text | PyMuPDF |
 | Embeddings | `BAAI/bge-small-en-v1.5`, run locally |
@@ -111,7 +108,7 @@ Check the exact Gemini model ID and SDK usage against the current Google docs be
 ### Answering
 
 1. **Router:** choose PDF search, table query or both. Prefer simple rules over an extra LLM call.
-2. **PDF search:** merge FAISS and BM25 results, then rerank the top 20 down to 5.
+2. **PDF search:** merge FAISS and BM25 results, then rerank the top 20 down to 5 (8 when the reranker is unsure, up to 12 for "list every" questions).
 3. **Table query:** the LLM writes SQL from the column names and a few sample rows, then DuckDB runs it. Allow a single SELECT only, and turn off external file access. Show the SQL in the app.
 4. **Evidence check:** the LLM returns JSON with `answerable`, `answer` and `sources`. If `answerable` is false, go to web search, unless the question is about the user's own files. A low rerank score only means that tables are tried first.
 5. **Web search:** search with `ddgs`, then answer from the results with links. If the search fails, say so instead of making up an answer.

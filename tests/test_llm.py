@@ -1,5 +1,6 @@
 """The LLM layer: JSON checking, and a clear message for every common problem."""
 
+import time
 import json
 
 import httpx
@@ -186,3 +187,13 @@ def test_when_every_gemini_model_fails_the_first_problem_is_reported(monkeypatch
         with pytest.raises(LLMError, match="best failed"):
             gemini.generate("", "a")
     assert calls == ["best", "light"]  # the second time, both are still paused
+
+
+@pytest.mark.parametrize("status, skipped", [(503, False), (None, True)])
+def test_a_timeout_pauses_a_model_for_longer_than_a_quick_error(monkeypatch, status, skipped):
+    gemini, calls = gemini_with(monkeypatch, {"best": status, "light": "hello"})
+    gemini.generate("", "a")
+    now = time.monotonic()
+    monkeypatch.setattr("docuseek.llm.time.monotonic", lambda: now + 60)
+    gemini.generate("", "b")
+    assert ("best" not in calls[2:]) == skipped

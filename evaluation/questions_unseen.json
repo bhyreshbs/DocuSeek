@@ -1,0 +1,13 @@
+[
+  {"id": "car", "type": "PDF fact", "question": "How much do I get per km if I use my own car?", "expected": "$0.45 (handbook page 3)", "must": ["0\\.45"], "source": "bluepeak_handbook.pdf", "page": 3},
+  {"id": "stolen", "type": "PDF fact", "question": "My laptop was stolen, what now?", "expected": "Report it to security within four hours (handbook page 4)", "must": ["report|tell|contact|email", "\\b(4|four) hours"], "source": "bluepeak_handbook.pdf", "page": 4},
+  {"id": "founders", "type": "PDF fact", "question": "Who started the company and when?", "expected": "Mara Lindqvist and Tomas Reyes in 2011 (handbook page 1)", "must": ["lindqvist", "reyes", "2011"], "source": "bluepeak_handbook.pdf", "page": 1},
+  {"id": "gene-therapy", "type": "PDF fact", "question": "Does the syllabus cover gene therapy?", "expected": "Yes, under Biotechnology (page 17)", "must": ["\\byes|is covered|covers"], "must_not": ["^no\\b"], "source": "NEET-UG-Syllabus.pdf", "page": 17},
+  {"id": "metre-bridge", "type": "PDF fact", "question": "What do I measure with a metre bridge?", "expected": "The resistivity of a wire (page 6)", "must": ["resisti|resistance"], "source": "NEET-UG-Syllabus.pdf", "page": 6},
+  {"id": "backpacks", "type": "Table", "question": "How many backpacks were sold in Canada?", "expected": "846", "must": ["\\b846\\b"], "source": "bluepeak_sales_2025.csv"},
+  {"id": "first-joiner", "type": "Table", "question": "Which employee joined first?", "expected": "Ines Carvalho, 2013", "must": ["ines carvalho"], "source": "bluepeak_staff.xlsx"},
+  {"id": "budgets", "type": "Table", "question": "Compare the budgets of Sales and Design", "expected": "Sales 275,000 and Design 310,000", "must": ["275000", "310000"], "source": "bluepeak_staff.xlsx"},
+  {"id": "heaviest", "type": "Table", "question": "What species was the heaviest penguin and how much did it weigh?", "expected": "Gentoo, 6,300 g", "must": ["gentoo", "6300"], "source": "penguins.csv"},
+  {"id": "lightest", "type": "Follow-up", "follows": "heaviest", "question": "And the lightest?", "expected": "Chinstrap, 2,700 g", "must": ["chinstrap", "2700"], "source": "penguins.csv"},
+  {"id": "dress-code", "type": "Not in the documents", "question": "What is the dress code at our office?", "expected": "Not found", "found": false}
+]

@@ -1,7 +1,7 @@
 """Take a question from start to finish: choose PDFs, tables or both, check the evidence, and search the web if they have no answer."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from docuseek import config
 from docuseek.answering import answer_from_evidence, answer_from_web, excerpt, group_digits, renumber
@@ -10,11 +10,14 @@ from docuseek.llm import Provider
 from docuseek.overview import is_about_files, is_overview, named_files, pick_passages, tables_query, without_names
 from docuseek.progress import OnProgress, ignore
 from docuseek.retrieval import Hit, search
-from docuseek.table_search import is_about_tables, search_tables
+from docuseek.table_search import is_about_tables, search_tables, split_question
 from docuseek.tables import Database, Result, Table
 from docuseek.web_search import WebSearchError, search_web
 
 FOLLOW_UP = re.compile(r"^(and|but|so|also|what about|how about|why)\b|\b(it|its|they|them|their|that|those|this|these|one|ones|same|he|she|his|her|him|there|instead)\b", re.I)
+
+# The answer can run over several pages, so the pages between the best ones are read too
+LIST = re.compile(r"\b(list|every|all)\b", re.I)
 
 EXCERPT_CHARS = 400  # text from web pages doesn't always have full stops
 
@@ -93,7 +96,7 @@ def search_text(question: str, history: list[tuple[str, str]]) -> str:
 
 def is_relevant(hits: list[Hit]) -> bool:
     """False when even the best chunk probably doesn't fit, so tables are worth trying first."""
-    return bool(hits) and hits[0].score >= config.RERANK_THRESHOLD
+    return bool(hits) and max(hit.score for hit in hits) >= config.RERANK_THRESHOLD
 
 
 def answer_question(
@@ -132,7 +135,7 @@ def _answer_from_documents(
 ) -> Answer:
     """Search the PDFs, the tables or both, and check the evidence."""
     on_progress("searching", 0, 1)
-    hits = search(index, text) if index else []
+    hits = search(index, text, is_list=bool(LIST.search(question))) if index else []
     relevant = is_relevant(hits)
 
     def query() -> Result | None:
@@ -145,15 +148,53 @@ def _answer_from_documents(
         if not hits and not result:
             return NOT_FOUND
         on_progress("checking", 0, 1)
-        return _write_answer(provider, question, hits, result, history)
+        found = _write_answer(provider, question, hits, result, history)
+        if not found.found and len(hits) > config.TOP_K_RETRY:
+            hits = sorted(hits, key=lambda hit: hit.score, reverse=True)[: config.TOP_K_RETRY]
+            found = _write_answer(provider, question, hits, result, history)
+        if found.found and index and LIST.search(question) and _is_partly_read(found, hits, index):
+            return replace(found, text=f"{found.text} (I read the {len(hits)} best passages, not the whole file, so check that nothing is missing.)")
+        return found
 
     if tables and (not relevant or is_about_tables(text, tables)):
         result = query()
-        return answer(hits if relevant or not result else [], result)
+        if result and history and FOLLOW_UP.search(question) and "(SQL used:" in history[-1][1]:
+            hits = []  # "And in Europe?" after a table answer is about the table, so passages only distract
+        found = answer(hits if relevant or not result else [], result)
+        for_pdf, for_table = split_question(question, tables)
+        if result and hits and not found.found and for_pdf != for_table:  # too much at once, so answer each half on its own
+            on_progress("checking", 0, 1)
+            halves = [_write_answer(provider, for_pdf, search(index, for_pdf), None, []), _write_answer(provider, for_table, [], result, [])]
+            return _join(halves, [for_pdf, for_table])
+        if result and hits and not found.found:  # passages that don't fit can hide a good table result
+            return answer([], result)
+        return found
     found = answer(hits, None)
     if tables and not found.found:  # the PDFs only looked relevant, so try the tables too
         return answer([], query())
     return found
+
+
+def _join(halves: list[Answer], questions: list[str]) -> Answer:
+    """Put two answers into one, number their sources again, and say which half wasn't found."""
+    if not any(half.found for half in halves):
+        return NOT_FOUND
+    texts, sources = [], []
+    for half, question in zip(halves, questions):
+        if not half.found:
+            texts.append(f'I couldn\'t find this part in your documents: "{question.strip(" ?")}".')
+            continue
+        shift = len(sources)
+        text = re.sub(r"\[(\d+)\]", lambda match: f"[{int(match[1]) + shift}]", half.text)
+        texts.append(text if text.endswith((".", "!", "?")) else f"{text}.")
+        sources += [replace(source, number=source.number + shift) for source in half.sources]
+    return Answer(" ".join(texts), found=True, sources=sources)
+
+
+def _is_partly_read(answer: Answer, hits: list[Hit], index: DocumentIndex) -> bool:
+    """True if a cited file has passages that the LLM didn't see."""
+    cited = {source.file_name for source in answer.sources if isinstance(source, Source)}
+    return sum(chunk.file_name in cited for chunk in index.chunks) > sum(hit.chunk.file_name in cited for hit in hits)
 
 
 def _describe_files(

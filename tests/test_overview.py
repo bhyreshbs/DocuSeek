@@ -5,7 +5,7 @@ import pytest
 from docuseek import config
 from docuseek.indexing import Chunk
 from docuseek.loaders import Sheet
-from docuseek.overview import is_about_files, is_overview, pick_passages, without_names
+from docuseek.overview import is_about_files, is_overview, named_files, pick_passages, without_names
 from docuseek.retrieval import Hit
 from docuseek.router import answer_question
 from docuseek.tables import Database
@@ -72,3 +72,26 @@ def test_overview_of_tables_lists_every_sheet(llm, web):
     source = answer_question(llm, "What is this file about?", None, database, tables, []).sources[0]
     assert source.rows == [["staff's.xlsx, People", 2, "name, city"], ["staff's.xlsx, Budgets", 1, "team, budget"]]
     assert [place.sheet for place in source.places] == [0, 1]
+
+
+@pytest.mark.parametrize("question", [
+    "Is there any lab work in the syllabus?", "is there any lab in the Biology syllabus", "Summarise the handbook", "What does my contract say about notice?",
+])
+def test_the_syllabus_means_the_users_file(question):
+    assert is_about_files(question, ["bluepeak_handbook.pdf", "scan0042.pdf"])
+
+
+@pytest.mark.parametrize("question", ["Who won the 2022 FIFA World Cup?", "What is the capital of France?", "How do I write a report?"])
+def test_general_questions_may_go_online(question):
+    assert not is_about_files(question, ["bluepeak_handbook.pdf", "sales.csv"])
+
+
+def test_one_word_of_the_name_picks_the_right_file():
+    assert named_files("Summarise the handbook", ["bluepeak_handbook.pdf", "NEET-UG-Syllabus.pdf"]) == ["bluepeak_handbook.pdf"]
+    assert named_files("How do I get a handbook?", ["bluepeak_handbook.pdf"]) == []
+
+
+def test_an_empty_answer_is_asked_for_again(index, llm):
+    llm.replies = [{"answerable": True, "answer": "", "sources": []}, {"answerable": True, "answer": "It is a handbook [1].", "sources": [1]}]
+    assert answer_question(llm, "Summarise the handbook", index, Database(), [], []).found
+    assert len(llm.prompts) == 2

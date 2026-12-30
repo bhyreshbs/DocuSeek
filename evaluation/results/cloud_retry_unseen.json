@@ -1,0 +1,72 @@
+[
+ {
+  "id": "budgets",
+  "type": "Table",
+  "question": "Compare the budgets of Sales and Design",
+  "expected": "Sales 275,000 and Design 310,000",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 8.2,
+  "calls": 2,
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "heaviest",
+  "type": "Table",
+  "question": "What species was the heaviest penguin and how much did it weigh?",
+  "expected": "Gentoo, 6,300 g",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.4,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "lightest",
+  "type": "Follow-up",
+  "question": "And the lightest?",
+  "expected": "Chinstrap, 2,700 g",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 3.5,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "dress-code",
+  "type": "Not in the documents",
+  "question": "What is the dress code at our office?",
+  "expected": "Not found",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "Gemini is overloaded. Try again in a moment, or switch to Private mode."
+  ],
+  "seconds": 1.0,
+  "calls": 1,
+  "models": [],
+  "cites": [],
+  "sql": []
+ }
+]
