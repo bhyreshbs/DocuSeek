@@ -304,7 +304,7 @@ function addAnswer(turn, old = false, open = true) {
   const { text, found, sources } = turn.answer, web = fromWeb(turn.answer), box = el('article', web ? 'a web' : 'a'), say = el('p', 'say');
   if (old) box.classList.add('old'); // no animations after a refresh
   writeAnswer(say, text, sources);
-  if (found) box.append(el('span', 'badge', web ? GLOBE + 'From the web' : PAGE + 'From your documents'));
+  if (found) box.append(el('span', 'badge', !web ? PAGE + 'From your documents' : GLOBE + (sources.some(s => s.kind !== 'web') ? 'From your documents and the web' : 'From the web')));
   box.append(say);
   if (turn.note) {
     const note = el('p', 'backup');

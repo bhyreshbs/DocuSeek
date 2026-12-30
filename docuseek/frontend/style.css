@@ -21,7 +21,7 @@ h1,h2,p{margin:0}[hidden]{display:none!important}
 
 /* Header */
 header{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:12px 20px}
-.logo{font-size:18px;font-weight:600;letter-spacing:-.02em;margin-right:auto}
+.logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:600;letter-spacing:-.02em;margin-right:auto}
 .seg{position:relative;display:flex;border-radius:12px;--l:0px;--r:0px}
 .seg>i{position:absolute;top:0;bottom:0;left:var(--l);right:var(--r);border-radius:12px;background:var(--s1);transition:left calc(.35s*var(--slow)) var(--ease),right calc(.35s*var(--slow)) var(--ease)}
 .seg button{position:relative;height:44px;padding:0 15px;font-size:15px;font-weight:500;color:var(--mute);transition:color .2s;border-radius:12px}

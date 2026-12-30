@@ -87,6 +87,11 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - The page names the service that gets the text (`state.cloud`).
   - Tested with 10 questions only, because the user wants to save credit: 9 right, 1 rate limit (error 429, cause unknown: 21 requests in 41 s, and the documented limit is 60 a minute). Gemini got the same 9 right. Haiku's median was 2.8 s against 7.6 s.
   - It costs about ₹0.07 a question. Don't send test requests to Haiku without asking the user.
+- [x] "Search online for ..." in a question (the user's bug report on 30 December). `web_request.py` splits the question: the requested part goes online, the rest is answered as usual, and `_join` puts both into one answer. Before, "this doc" in the question kept all of it offline.
+  - "Search online" alone means the part before it, or the previous question. Parts about the user's files never go online.
+  - "Units sold online" must not count as a request, so "find" and "check" need "the web" or "the internet" at the end.
+  - Seen once: three web sources showed the same preview text, so a citation can point at the wrong site. Not looked into yet.
+- [x] Logo (30 December): a D that is also a magnifying glass. It is drawn in `index.html`; `icon.png` (the browser tab) is the same drawing.
 
 ### Resume here
 

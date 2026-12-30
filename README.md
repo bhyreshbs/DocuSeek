@@ -8,7 +8,7 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 
 - **PDFs:** each answer cites the file and page. Click a citation to see the sentence on the page.
 - **CSV and Excel:** the LLM writes SQL and DuckDB does the maths. The answer shows the query, so you can check it.
-- **Web:** used only when your files don't have the answer. The answer links to the pages it used.
+- **Web:** used when your files don't have the answer, or when you ask for it: "What is this file about, and search online for Lisbon". The answer links to the pages it used.
 - **Download the chat:** one button saves every question and answer with its sources as a text file.
 - **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
 - **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and "Add to this chat" puts more files in the open one.
@@ -113,7 +113,7 @@ The LLM's SQL is never trusted. Each query must be a single SELECT on your own t
 
 ### Web search
 
-`web_search.py` runs only when the documents don't have the answer.
+`web_search.py` runs when the documents don't have the answer, or when the user asks for a web search. `web_request.py` recognises that request and splits the question, so the part about your files is never searched online.
 
 1. It sends the question to public search sites with `ddgs`, which needs no key. If they block the app, it uses Wikipedia's official search.
 2. It opens the top three pages, and the reranker picks the parts that fit the question.

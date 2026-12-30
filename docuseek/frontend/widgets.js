@@ -138,7 +138,7 @@ class Asker{
     if(name==='searching'){this.say.textContent='Searching your documents';this.scene.show(seek,{over:lens,reset:true});this.liq.level(0)}
     if(name==='querying'){this.say.textContent='Querying your tables';this.scene.show(scan)}
     if(name==='checking'){this.say.textContent='Checking the evidence';this.scene.show(scores(o.found));this.scene.prog=1}
-    if(name==='web'){this.say.textContent='Not there. Searching the web';this.scene.show(globe,{on:'--ink'})}
+    if(name==='web'){this.say.textContent='Searching the web';this.scene.show(globe,{on:'--ink'})}
     if(name==='done'){this.say.textContent=o.web?'Found on the web':'Found it';this.scene.show(tick(.6),{on:'#ffffff'});this.liq.level(1)}
     if(name==='idle'){this.live();setTimeout(()=>{if(!this.busy)this.scene.stop()},500)}
   }

@@ -1,4 +1,4 @@
-"""Web search, used only when the documents don't have the answer. Only the question goes online, never document text.
+"""Web search, used when the documents don't have the answer or the user asks for it. Only the question goes online, never document text.
 
 1. ddgs asks several public search sites. It needs no key, but the sites can block it at any time.
 2. If that fails, Wikipedia's official search is the backup. It is free and made for apps.

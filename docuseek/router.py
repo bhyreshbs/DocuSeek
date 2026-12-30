@@ -1,4 +1,4 @@
-"""Take a question from start to finish: choose PDFs, tables or both, check the evidence, and search the web if they have no answer."""
+"""Take a question from start to finish: choose PDFs, tables or both, check the evidence, and search the web if they have no answer or the user asks for it."""
 
 import re
 from dataclasses import dataclass, field, replace
@@ -12,6 +12,7 @@ from docuseek.progress import OnProgress, ignore
 from docuseek.retrieval import Hit, search
 from docuseek.table_search import is_about_tables, search_tables, split_question
 from docuseek.tables import Database, Result, Table
+from docuseek.web_request import split_web_request
 from docuseek.web_search import WebSearchError, search_web
 
 FOLLOW_UP = re.compile(r"^(and|but|so|also|what about|how about|why)\b|\b(it|its|they|them|their|that|those|this|these|one|ones|same|he|she|his|her|him|there|instead)\b", re.I)
@@ -108,13 +109,18 @@ def answer_question(
     history: list[tuple[str, str]],
     on_progress: OnProgress = ignore,
 ) -> Answer:
-    """Answer from the documents, or from the web if they don't have the answer. Every answer has sources.
+    """Answer from the documents, or from the web if they don't have the answer or the user asks for it. Every answer has sources.
 
     Reports "searching", "querying" (only for tables), "checking", then "web" (only if it is needed).
     """
     history = history[-config.HISTORY_TURNS :]
     text = search_text(question, history)
     names = list(dict.fromkeys([*(chunk.file_name for chunk in (index.chunks if index else [])), *(table.file_name for table in tables)]))
+    if request := split_web_request(question, names, history[-1][0] if history else ""):
+        for_web, rest = request
+        halves = [answer_question(provider, rest, index, database, tables, history, on_progress)] if rest else []
+        halves.append(_answer_from_web(provider, for_web, search_text(for_web, history), history, on_progress, requested=True))
+        return _join(halves, [half.text for half in halves])
     if is_overview(question, names, follow_up=bool(history)):
         return _describe_files(provider, question, names, index, database, tables, on_progress)
     found = _answer_from_documents(provider, question, without_names(text, names), index, database, tables, history, on_progress)
@@ -165,7 +171,9 @@ def _answer_from_documents(
         if result and hits and not found.found and for_pdf != for_table:  # too much at once, so answer each half on its own
             on_progress("checking", 0, 1)
             halves = [_write_answer(provider, for_pdf, search(index, for_pdf), None, []), _write_answer(provider, for_table, [], result, [])]
-            return _join(halves, [for_pdf, for_table])
+            if not any(half.found for half in halves):
+                return NOT_FOUND
+            return _join(halves, [f'I couldn\'t find this part in your documents: "{part.strip(" ?")}".' for part in (for_pdf, for_table)])
         if result and hits and not found.found:  # passages that don't fit can hide a good table result
             return answer([], result)
         return found
@@ -175,20 +183,18 @@ def _answer_from_documents(
     return found
 
 
-def _join(halves: list[Answer], questions: list[str]) -> Answer:
-    """Put two answers into one, number their sources again, and say which half wasn't found."""
-    if not any(half.found for half in halves):
-        return NOT_FOUND
+def _join(halves: list[Answer], not_found: list[str]) -> Answer:
+    """Put answers into one and number their sources again. not_found has the text to show for each one that wasn't found."""
     texts, sources = [], []
-    for half, question in zip(halves, questions):
+    for half, problem in zip(halves, not_found):
         if not half.found:
-            texts.append(f'I couldn\'t find this part in your documents: "{question.strip(" ?")}".')
+            texts.append(problem)
             continue
         shift = len(sources)
         text = re.sub(r"\[(\d+)\]", lambda match: f"[{int(match[1]) + shift}]", half.text)
         texts.append(text if text.endswith((".", "!", "?")) else f"{text}.")
         sources += [replace(source, number=source.number + shift) for source in half.sources]
-    return Answer(" ".join(texts), found=True, sources=sources)
+    return Answer(" ".join(texts), found=any(half.found for half in halves), sources=sources)
 
 
 def _is_partly_read(answer: Answer, hits: list[Hit], index: DocumentIndex) -> bool:
@@ -246,18 +252,23 @@ def _write_answer(
 
 
 def _answer_from_web(
-    provider: Provider, question: str, text: str, history: list[tuple[str, str]], on_progress: OnProgress
+    provider: Provider, question: str, text: str, history: list[tuple[str, str]], on_progress: OnProgress, requested: bool = False
 ) -> Answer:
-    """Search the web. If that fails, say so: the LLM is never asked to answer from memory."""
+    """Search the web. If that fails, say so: the LLM is never asked to answer from memory.
+
+    requested means that the user asked for a web search, so the documents weren't searched for this.
+    """
     on_progress("web", 0, 1)
     try:
         results = search_web(text)
     except WebSearchError as error:
-        return Answer(f"{NOT_FOUND.text} I tried the web too, but that didn't work. {error}", found=False)
+        problem = "I couldn't search the web." if requested else f"{NOT_FOUND.text} I tried the web too, but that didn't work."
+        return Answer(f"{problem} {error}", found=False)
     on_progress("web", 1, 1)  # also stops here if the user pressed Stop during the search
     reply = answer_from_web(provider, question, results, history if text != question else [])
     if not reply.answerable:
-        return ONLY_WIKIPEDIA if all(result.site == "en.wikipedia.org" for result in results) else NOT_ON_WEB
+        missing = ONLY_WIKIPEDIA if all(result.site == "en.wikipedia.org" for result in results) else NOT_ON_WEB
+        return replace(missing, text=missing.text.replace("in your documents or ", "")) if requested else missing
     sources = [
         WebSource(number, result.title, result.url, result.site, tuple(part[:EXCERPT_CHARS] for part in excerpt(result.text, reply.answer)))
         for number, result in enumerate((results[n - 1] for n in reply.sources), start=1)
