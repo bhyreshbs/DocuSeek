@@ -8,7 +8,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 6.6,
+  "seconds": 6.8,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -27,7 +27,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.1,
+  "seconds": 8.4,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -46,7 +46,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.0,
+  "seconds": 7.7,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -65,7 +65,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 6.7,
+  "seconds": 7.6,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -86,7 +86,7 @@
   "problems": [
    "does not cite NEET-UG-Syllabus.pdf p6"
   ],
-  "seconds": 9.3,
+  "seconds": 7.8,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -105,7 +105,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.0,
+  "seconds": 14.7,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -126,7 +126,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 19.4,
+  "seconds": 18.2,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -147,7 +147,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.1,
+  "seconds": 11.4,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -168,7 +168,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 9.5,
+  "seconds": 8.8,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -185,11 +185,11 @@
   "type": "Follow-up",
   "question": "And the lightest?",
   "expected": "Chinstrap, 2,700 g",
-  "answer": "The lightest penguin species is the Chinstrap at 2700 grams [1].",
+  "answer": "The lightest penguin species was the Chinstrap at 2700 grams [1].",
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 12.8,
+  "seconds": 9.0,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -198,7 +198,7 @@
    "penguins.csv"
   ],
   "sql": [
-   "SELECT species, MIN(body_mass_g) AS min_weight\nFROM penguins\nWHERE body_mass_g IS NOT NULL\nGROUP BY species\nORDER BY min_weight ASC\nLIMIT 5"
+   "SELECT species, MIN(body_mass_g) AS min_weight\nFROM penguins\nGROUP BY species\nORDER BY min_weight ASC\nLIMIT 1"
   ]
  },
  {
@@ -210,7 +210,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 15.4,
+  "seconds": 16.1,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"

@@ -8,7 +8,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 5.6,
+  "seconds": 6.5,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -27,7 +27,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.5,
+  "seconds": 10.4,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -46,7 +46,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.1,
+  "seconds": 7.4,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -65,7 +65,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.2,
+  "seconds": 7.6,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -84,7 +84,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 10.7,
+  "seconds": 11.5,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -125,7 +125,7 @@
    "missing: oxalic",
    "missing: mohr"
   ],
-  "seconds": 10.2,
+  "seconds": 8.3,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -144,7 +144,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 10.1,
+  "seconds": 10.0,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -163,7 +163,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 18.2,
+  "seconds": 18.7,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -190,7 +190,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 18.1,
+  "seconds": 16.0,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -216,7 +216,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 14.2,
+  "seconds": 13.2,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -239,7 +239,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 11.7,
+  "seconds": 9.5,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -260,7 +260,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 14.3,
+  "seconds": 13.2,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -277,19 +277,21 @@
   "type": "Follow-up",
   "question": "And in Europe?",
   "expected": "230,622",
-  "answer": "I couldn't find the answer in your documents or on the web.",
-  "right": false,
+  "answer": "The total revenue of the Ridgeline tent in Europe was 230,622 [1].",
+  "right": true,
   "error": false,
-  "problems": [
-   "not found"
-  ],
-  "seconds": 20.9,
-  "calls": 4,
+  "problems": [],
+  "seconds": 10.5,
+  "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
   ],
-  "cites": [],
-  "sql": []
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nWHERE product = 'Ridgeline tent' AND region = 'Europe'"
+  ]
  },
  {
   "id": "table-join",
@@ -300,7 +302,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 25.5,
+  "seconds": 24.4,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -322,7 +324,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 15.6,
+  "seconds": 12.8,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -331,7 +333,7 @@
    "penguins.csv"
   ],
   "sql": [
-   "SELECT species, ROUND(AVG(body_mass_g), 2) AS avg_body_mass\nFROM penguins\nWHERE body_mass_g IS NOT NULL\nGROUP BY species\nORDER BY avg_body_mass DESC"
+   "SELECT species, ROUND(AVG(body_mass_g), 2) AS avg_body_mass\nFROM penguins\nGROUP BY species\nORDER BY avg_body_mass DESC"
   ]
  },
  {
@@ -343,7 +345,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.0,
+  "seconds": 6.3,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -361,10 +363,12 @@
   "question": "What is the hotel limit per night and how many employees in the staff list work in Porto?",
   "expected": "$160 (or $220 in high-cost cities) and 3 employees",
   "answer": "The hotel limit is $160 per night for domestic trips and $220 per night for cities on the high-cost list in Trailhead [1]. There are 3 employees in the staff list who work in Porto [2].",
-  "right": true,
+  "right": false,
   "error": false,
-  "problems": [],
-  "seconds": 27.1,
+  "problems": [
+   "should not say: 160[^.]*for domestic"
+  ],
+  "seconds": 27.4,
   "calls": 5,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -386,7 +390,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 18.6,
+  "seconds": 16.1,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -403,7 +407,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 19.7,
+  "seconds": 17.4,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -420,7 +424,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 21.9,
+  "seconds": 20.3,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -442,7 +446,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.5,
+  "seconds": 8.2,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -463,7 +467,7 @@
   "problems": [
    "not found"
   ],
-  "seconds": 18.0,
+  "seconds": 20.6,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -480,7 +484,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 9.9,
+  "seconds": 11.2,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -499,7 +503,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 9.1,
+  "seconds": 8.6,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -518,7 +522,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 9.1,
+  "seconds": 8.5,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -537,7 +541,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 11.5,
+  "seconds": 10.9,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -576,7 +580,7 @@
    "missing: electronic devices",
    "missing: experimental skills"
   ],
-  "seconds": 15.6,
+  "seconds": 14.9,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -592,10 +596,12 @@
   "question": "Give me a quick summary of the syllabus",
   "expected": "The NEET (UG) syllabus: Physics, Chemistry and Biology",
   "answer": "This document outlines the NEET (UG) syllabus for the National Medical Commission exam, covering 20 units across Physics, Chemistry, and Biology [1] [2] [3] [4] [5] [6] [7] [8]. The Physics section includes topics like measurement, kinematics, and optics; Chemistry covers organic reactions, p-block elements, and molecular orbitals; and Biology focuses on cell structure, genetics, and human welfare [1] [2] [3] [4] [5] [6] [7] [8].",
-  "right": true,
+  "right": false,
   "error": false,
-  "problems": [],
-  "seconds": 17.2,
+  "problems": [
+   "should not say: \\b20 units\\b[^.]* across"
+  ],
+  "seconds": 18.3,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -621,7 +627,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 17.0,
+  "seconds": 15.1,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -642,7 +648,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 9.5,
+  "seconds": 9.4,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -663,7 +669,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 11.1,
+  "seconds": 10.5,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -684,7 +690,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 12.1,
+  "seconds": 12.7,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -705,7 +711,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 14.1,
+  "seconds": 13.3,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -722,7 +728,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 16.7,
+  "seconds": 17.5,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"

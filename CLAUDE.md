@@ -58,17 +58,20 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Bug the user found: "What is <file> about?" went to the web, because the rerank cutoff hid the document from the LLM. Now `overview.py` handles whole-file questions, a low score never skips the LLM, and questions that point at the user's files never go online. Lesson: test with files other than the samples, and include vague questions in Phase 7.
 - [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "New chat" clears the chat and keeps the documents.
 - [x] Phase 7, test (30 December 2026): 46 questions, 11 of them not used for tuning. Script and questions are in `evaluation/`, results and known misses in `evaluation/results/README.md`.
-  - Private 41 of 46 with reranking and 39 without. Cloud got 38 of the 40 it answered; Gemini was overloaded for the other 6.
-  - Open: with the private model, "And in Europe?" after "What was the total revenue of the Ridgeline tent in India?" fails every time, because it declines to write the SQL. Answers changed after the last edits to `router.py` and `table_search.py`, so rerun the evaluation after any change there.
+  - Private 40 of 46 with reranking and 39 without, on the same code. Cloud got 38 of the 40 it answered, on slightly older code; Gemini was overloaded for the other 6.
+  - Read the answers, not only the marks: two marked right had a wrong detail, and the rules now catch them.
+  - Fixed on 30 December: the private model declined to write SQL for "And in Europe?". `search_tables` now asks a declined follow-up once more with the earlier question beside it. Showing both questions from the start broke "And the lightest?".
+  - Open: "Which island is it from?" after "What species was the heaviest penguin?" gets a wrong query, because `not_added_up_hint` pushes the model to add up the rows.
+  - Rerun the evaluation after any change to `router.py`, `table_search.py` or a prompt: fixing one question often changes another.
   - The page waits for each reply before it asks again (`sync()` in `app.js`), because Streamlit drops the update it is working on when a new message arrives. Checked in Chrome with the private model running: longest gap 0.5 s.
   - `evaluation/data/NEET-UG-Syllabus.pdf` isn't ours to publish, so git ignores it, and `run.py` skips its questions when it is missing.
-- [ ] Phase 8, finish: README, diagram, demo script, fresh-setup check
+- [x] Phase 8, finish (30 December 2026): README with a Mermaid diagram, screenshots in `docs/`, results and known limits. `demo-script.md` has the 3-minute script; all four of its questions were answered correctly in the app in both modes.
+  - Fresh-setup check: a new clone installed with uv, passed all tests and answered a question in Private mode without a key. `py -3.12` can't find a Python that uv installed, and uv needs `--index-strategy unsafe-best-match`; both are in the README.
+  - No key was found in the git history.
 
 ### Resume here
 
-Phase 7 was committed on 30 December 2026, and 225 tests passed. Next: decide whether to fix the open follow-up problem above, then start Phase 8 when the user says so.
-
-Phase 8 also has to settle whether `docuseek-ui.html` is committed, and check that no key is in the git history.
+All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). Left for the user: make the repo visible to RootsGoods, record the video, submit. The user also has new ideas to add first.
 
 Useful to know:
 

@@ -8,7 +8,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.2,
+  "seconds": 7.6,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -23,13 +23,11 @@
   "type": "PDF fact",
   "question": "Can I fly business class on a 10 hour flight?",
   "expected": "No, never. Premium economy is the most that is allowed (handbook page 3)",
-  "answer": "Yes, premium economy is allowed for flights longer than eight hours. Business class is not reimbursed under any circumstances [1].",
-  "right": false,
+  "answer": "No, you cannot fly business class on a 10-hour flight because business class is not reimbursed under any circumstances [1]. However, premium economy is allowed for flights longer than eight hours [1].",
+  "right": true,
   "error": false,
-  "problems": [
-   "should not say: ^yes"
-  ],
-  "seconds": 8.1,
+  "problems": [],
+  "seconds": 7.7,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -48,7 +46,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.9,
+  "seconds": 5.9,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -67,7 +65,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.3,
+  "seconds": 5.9,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -86,7 +84,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 15.1,
+  "seconds": 10.7,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -105,7 +103,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 16.5,
+  "seconds": 12.1,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -126,7 +124,7 @@
   "problems": [
    "not found"
   ],
-  "seconds": 19.9,
+  "seconds": 11.7,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -143,7 +141,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 16.0,
+  "seconds": 10.3,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -167,7 +165,7 @@
    "missing: reproduction",
    "missing: genetics"
   ],
-  "seconds": 18.0,
+  "seconds": 15.9,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -189,7 +187,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 21.9,
+  "seconds": 15.8,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -215,7 +213,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 15.1,
+  "seconds": 12.8,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -238,7 +236,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.1,
+  "seconds": 9.9,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -259,7 +257,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 14.5,
+  "seconds": 11.0,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -301,7 +299,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 32.6,
+  "seconds": 29.8,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -323,7 +321,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 20.8,
+  "seconds": 16.0,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -344,7 +342,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 11.8,
+  "seconds": 8.8,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -361,19 +359,24 @@
   "type": "PDF and table",
   "question": "What is the hotel limit per night and how many employees in the staff list work in Porto?",
   "expected": "$160 (or $220 in high-cost cities) and 3 employees",
-  "answer": "I couldn't find the answer in your documents.",
+  "answer": "The hotel limit is $160 a night for domestic trips and $220 a night for cities on the high-cost list in Trailhead [1]. There are 3 employees in the staff list who work in Porto [2].",
   "right": false,
   "error": false,
   "problems": [
-   "not found"
+   "should not say: 160[^.]*for domestic"
   ],
-  "seconds": 20.4,
-  "calls": 4,
+  "seconds": 26.7,
+  "calls": 5,
   "models": [
    "qwen3.5:4b-q4_K_M"
   ],
-  "cites": [],
-  "sql": []
+  "cites": [
+   "bluepeak_handbook.pdf p3",
+   "bluepeak_staff.xlsx, Employees"
+  ],
+  "sql": [
+   "SELECT COUNT(*) AS employee_count\nFROM bluepeak_staff_employees\nWHERE office = 'Porto'"
+  ]
  },
  {
   "id": "missing-leave",
@@ -384,7 +387,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 24.1,
+  "seconds": 18.4,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -401,7 +404,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 22.6,
+  "seconds": 15.6,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -418,7 +421,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 27.3,
+  "seconds": 18.0,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -440,7 +443,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.2,
+  "seconds": 7.2,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -461,7 +464,7 @@
   "problems": [
    "not found"
   ],
-  "seconds": 22.7,
+  "seconds": 13.4,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -478,7 +481,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 10.2,
+  "seconds": 8.2,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -497,7 +500,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.8,
+  "seconds": 6.3,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -516,7 +519,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.2,
+  "seconds": 6.2,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -535,7 +538,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 10.1,
+  "seconds": 8.6,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -574,7 +577,7 @@
    "missing: electronic devices",
    "missing: experimental skills"
   ],
-  "seconds": 17.7,
+  "seconds": 15.2,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -590,10 +593,12 @@
   "question": "Give me a quick summary of the syllabus",
   "expected": "The NEET (UG) syllabus: Physics, Chemistry and Biology",
   "answer": "This document outlines the NEET (UG) Syllabus published by the National Medical Commission, covering 20 units and 264 concepts across Physics, Chemistry, and Biology [1] [2] [3]. The Physics section includes topics like measurement, kinematics, laws of motion, and optics [1]. The Chemistry section covers atomic structure, organic reactions, and d and f block elements [4] [5]. The Biology section focuses on cell structure, organelles, and the cell cycle [6].",
-  "right": true,
+  "right": false,
   "error": false,
-  "problems": [],
-  "seconds": 15.7,
+  "problems": [
+   "should not say: \\b20 units\\b[^.]* across"
+  ],
+  "seconds": 17.1,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -617,7 +622,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 17.5,
+  "seconds": 16.3,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -638,7 +643,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 17.7,
+  "seconds": 19.9,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -659,7 +664,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.1,
+  "seconds": 15.7,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -680,7 +685,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 12.1,
+  "seconds": 12.2,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -701,7 +706,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.3,
+  "seconds": 11.6,
   "calls": 3,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -718,7 +723,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.4,
+  "seconds": 13.3,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"

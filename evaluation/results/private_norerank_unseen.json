@@ -8,7 +8,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 5.9,
+  "seconds": 6.1,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -23,11 +23,11 @@
   "type": "PDF fact",
   "question": "My laptop was stolen, what now?",
   "expected": "Report it to security within four hours (handbook page 4)",
-  "answer": "Report it to security@bluepeak.example within four hours of noticing. The security team can lock and erase the device remotely. Nobody is punished for reporting an honest mistake [1].",
+  "answer": "Report it to security@bluepeak.example within four hours of noticing. The security team can lock and erase the device remotely [1].",
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 8.2,
+  "seconds": 6.0,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -46,7 +46,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 6.3,
+  "seconds": 6.0,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -65,7 +65,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 7.2,
+  "seconds": 6.3,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -86,7 +86,7 @@
   "problems": [
    "does not cite NEET-UG-Syllabus.pdf p6"
   ],
-  "seconds": 6.4,
+  "seconds": 6.0,
   "calls": 1,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -105,7 +105,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.4,
+  "seconds": 9.6,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -126,7 +126,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 14.3,
+  "seconds": 14.5,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -147,7 +147,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 16.7,
+  "seconds": 15.0,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -168,7 +168,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 13.3,
+  "seconds": 10.7,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -177,7 +177,7 @@
    "penguins.csv"
   ],
   "sql": [
-   "SELECT species, MAX(body_mass_g) AS max_body_mass\nFROM penguins\nGROUP BY species\nORDER BY max_body_mass DESC\nLIMIT 1"
+   "SELECT species, MAX(body_mass_g) AS max_weight\nFROM penguins\nGROUP BY species\nORDER BY max_weight DESC\nLIMIT 1"
   ]
  },
  {
@@ -189,7 +189,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 11.3,
+  "seconds": 8.5,
   "calls": 2,
   "models": [
    "qwen3.5:4b-q4_K_M"
@@ -198,7 +198,7 @@
    "penguins.csv"
   ],
   "sql": [
-   "SELECT species, MIN(body_mass_g) AS min_body_mass\nFROM penguins\nGROUP BY species\nORDER BY min_body_mass ASC\nLIMIT 1"
+   "SELECT species, MIN(body_mass_g) AS min_weight\nFROM penguins\nGROUP BY species\nORDER BY min_weight ASC\nLIMIT 1"
   ]
  },
  {
@@ -210,7 +210,7 @@
   "right": true,
   "error": false,
   "problems": [],
-  "seconds": 23.0,
+  "seconds": 16.2,
   "calls": 4,
   "models": [
    "qwen3.5:4b-q4_K_M"

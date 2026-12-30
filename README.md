@@ -4,6 +4,40 @@ Ask questions about your documents and get answers with sources.
 
 Answers come from your PDF, CSV and Excel files. If they don't have the answer, DocuSeek searches the web, and every answer shows which one it used.
 
+![An answer from a PDF, with the cited sentence highlighted on the page](docs/pdf-answer.png)
+
+- **PDFs:** each answer cites the file and page. Click a citation to see the sentence on the page.
+- **CSV and Excel:** the LLM writes SQL and DuckDB does the maths. The answer shows the query, so you can check it.
+- **Web:** used only when your files don't have the answer. The answer links to the pages it used.
+- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free.
+
+![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
+
+## Architecture
+
+```mermaid
+flowchart TD
+    PDF[PDF] --> CH[Cut pages into chunks] --> IX[(FAISS and BM25)]
+    CSV[CSV or Excel] --> CO[Find the column types] --> DB[(DuckDB)]
+
+    Q([Question]) --> R{{Router: PDFs, tables or both?}}
+    R --> S[Search both indexes, merge, rerank]
+    R --> T[LLM writes SQL, DuckDB runs it read-only]
+    IX --> S
+    DB --> T
+    S --> E{{LLM: does this evidence answer it?}}
+    T --> E
+    E -- yes --> A([Answer with pages or SQL])
+    E -- no --> O{{About the user's own files?}}
+    O -- yes --> N([Not found])
+    O -- no --> W[Search the web, read the top pages]
+    W --> E2{{LLM: do these pages answer it?}}
+    E2 -- yes --> B([Answer with links])
+    E2 -- no --> N
+```
+
+The router uses simple rules, so most questions need only one or two LLM calls.
+
 ## Setup
 
 You need Python 3.12 and at least one of these:
@@ -20,13 +54,23 @@ copy .env.example .env
 
 On macOS or Linux, use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`.
 
-Set up both if you can: when Gemini is overloaded or out of free requests, the model on your computer takes over and the answer says so. It never works the other way, so Private questions are never sent to Gemini.
+If `py` can't find Python 3.12, [uv](https://docs.astral.sh/uv/) can download it for you. Replace the first three commands with these:
+
+```powershell
+uv venv --python 3.12
+.venv\Scripts\activate
+uv pip install --index-strategy unsafe-best-match -r requirements.txt
+```
+
+The extra option lets uv look for packages on PyPI as well as in PyTorch's own index.
 
 For Cloud mode, add your key to `.env`. Then check the setup. The first run downloads two small models.
 
 ```powershell
 python scripts/check_setup.py
 ```
+
+One mode is enough: if you only set up Cloud or only Private, the check for the other one fails, and that is fine. Set up both if you can. When Gemini is overloaded or out of free requests, the model on your computer takes over and the answer says so. It never works the other way, so Private questions are never sent to Gemini.
 
 **Windows:** if you get "file not found" errors while installing, Controlled Folder Access may be stopping Python from writing inside `Documents`. Move the project to another folder, or allow Python in Windows Security.
 
@@ -42,7 +86,7 @@ Click "Try the sample files" and ask "What is the daily meal allowance?" or "Whi
 
 1. `loaders.py` reads the text of each PDF page, and the rows of each CSV file or Excel sheet.
 2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
-3. `retrieval.py` searches both, merges the results and reranks them to the best five.
+3. `retrieval.py` searches both, merges the results and reranks them. The LLM usually gets the best five.
 4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
 5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar. Cloud mode tries two Gemini models before it uses Ollama.
 6. `router.py` chooses the PDFs, the tables or both, and runs these steps in order. `pipeline.py` offers the whole app as one class with no screen.
@@ -78,6 +122,38 @@ Refreshing the page keeps your files and chat: the browser remembers a random se
 The pipeline reports progress by calling a function with the stage, the current count and the total. The page shows each stage for at least 0.7 seconds, so small files don't flash past, but it never shows more progress than has really happened.
 
 All settings are in `docuseek/config.py`.
+
+## Results
+
+I tested 46 questions with known answers on 30 December 2026: facts in PDFs, tables, follow-ups, whole-file questions, a web question, and questions the documents can't answer. 11 of them weren't used while tuning the app.
+
+| Setup | Right | Median time |
+|---|---|---|
+| Private, with reranking | 40 of 46 | 12 s |
+| Private, no reranking | 39 of 46 | 12 s |
+| Cloud, with reranking | 38 of the 40 answered | 4 s |
+
+Times are for the 35 main questions, on a laptop. On this small test, reranking made a difference to one question: without it, a list of units had four missing. The Cloud run was done just before the last changes to the router and the SQL step.
+
+Gemini's free tier was overloaded for 6 questions, even after a retry. The test calls Gemini directly. In the app, the model on your computer answers when that happens.
+
+### Known limits
+
+- **Long lists:** the app reads the best passages, not the whole file. It couldn't list all 20 Physics units of a syllabus.
+- **Wrong details in Private mode:** two of the misses were good answers with one wrong detail. A summary gave the 20 units of Physics as the total for the whole syllabus. Check the sources for anything important.
+- **Some table follow-ups:** "Which island is it from?" after a question about the heaviest penguin can give the wrong island. Asking the full question is safer.
+- **Indirect questions:** "What happens if I hand in my receipts 70 days after a trip?" isn't found, although the handbook gives a 60-day limit.
+- **Scanned PDFs:** there is no OCR, so the app says that it can't find any text.
+
+Every question, answer and mistake is in [`evaluation/`](evaluation/results/README.md). To run it yourself:
+
+```powershell
+python evaluation/run.py private --out results.json
+```
+
+One test file, a public exam syllabus, isn't included because it isn't mine to publish. Its questions are skipped.
+
+## Design notes
 
 ### Rerank threshold
 
