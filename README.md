@@ -11,7 +11,8 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 - **Web:** used only when your files don't have the answer. The answer links to the pages it used.
 - **Download the chat:** one button saves every question and answer with its sources as a text file.
 - **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
-- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free.
+- **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and "Add to this chat" puts more files in the open one.
+- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to Google.
 
 ![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
 
@@ -127,7 +128,7 @@ The interface is separate:
 - `session.py` runs the work in the background and describes the screen as plain data.
 - `ui.py` shows the page in Streamlit and passes messages between the two.
 
-Refreshing the page keeps your files and chat: the browser remembers a random session ID, and the app keeps that session in memory. Nothing is written to disk, so everything is gone when you stop the app.
+Refreshing the page keeps your files and chats: the browser remembers a random session ID, and the app keeps that session in memory. Nothing is written to disk, so everything is gone when you stop the app.
 
 The pipeline reports progress by calling a function with the stage, the current count and the total. The page shows each stage for at least 0.7 seconds, so small files don't flash past, but it never shows more progress than has really happened.
 

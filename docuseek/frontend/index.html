@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DocuSeek</title>
 <!-- Raise the number after ?v= when a file changes, so browsers don't keep an old copy -->
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body data-view="chat">
 
@@ -20,12 +20,16 @@
   </button>
 </header>
 
-<aside id="aside" aria-label="Your documents">
+<aside id="aside" aria-label="Your files and chats">
   <div class="up fill" id="up"></div>
   <button class="own" id="sample">Try the sample files</button>
   <input type="file" id="file" class="sr" accept=".pdf,.csv,.xlsx" multiple tabindex="-1" aria-label="Choose files">
+  <h2 class="label" id="here" hidden>Files in this chat</h2>
   <ul class="docs" id="docs"></ul>
-  <p class="empty" id="nodocs">No documents yet. Add a PDF, CSV or Excel file to start.</p>
+  <button type="button" class="own" id="addhere" hidden>+ Add to this chat</button>
+  <p class="empty" id="nodocs"></p>
+  <h2 class="label" id="chatshead" hidden></h2>
+  <ul class="chats" id="chats"></ul>
   <div class="mode seg" id="mode" role="group" aria-label="Where answers are made"><i></i><button data-mode="Cloud" aria-pressed="true">Cloud</button><button data-mode="Private" aria-pressed="false">Private</button></div>
   <p class="modehint" id="modehint" role="status"></p>
 </aside>
@@ -54,14 +58,14 @@
   <div class="foot"><div>
     <div class="try" id="try"></div>
     <form class="ask" id="ask"><input id="question" autocomplete="off" placeholder="Ask your documents" aria-label="Your question"><button class="send fill" type="submit"></button></form>
-    <div class="under"><p class="note" id="note"></p><div class="dl" id="download" hidden></div><button type="button" id="new" hidden>New chat</button></div>
+    <div class="under"><p class="note" id="note"></p><div class="dl" id="download" hidden></div><button type="button" id="clear" hidden>Clear chat</button></div>
   </div></div>
 </main>
 
-<script src="widgets.js?v=25"></script>
-<script src="start.js?v=25"></script>
-<script src="viewer.js?v=25"></script>
-<script src="table.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="widgets.js?v=28"></script>
+<script src="start.js?v=28"></script>
+<script src="viewer.js?v=28"></script>
+<script src="table.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>

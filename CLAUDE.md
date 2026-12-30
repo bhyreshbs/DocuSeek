@@ -57,7 +57,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Known miss: "Who won the 2022 FIFA World Cup?", then "Who was their captain?" gave "not found" with the private model.
   - Tests never go online (the `web` fixture in `tests/conftest.py`).
   - Bug the user found: "What is <file> about?" went to the web, because the rerank cutoff hid the document from the LLM. Now `overview.py` handles whole-file questions, a low score never skips the LLM, and questions that point at the user's files never go online. Lesson: test with files other than the samples, and include vague questions in Phase 7.
-- [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "New chat" clears the chat and keeps the documents.
+- [x] Refreshing the page keeps files and chat (the user asked for it on 29 December): `get_session` in `session.py` keeps up to 10 sessions in memory, found by a random ID in the browser's localStorage. Not saved to disk, so stopping the app or editing `session.py` ends them. "Clear chat" (first called "New chat") keeps the documents.
 - [x] Phase 7, test (30 December 2026): 46 questions, 11 of them not used for tuning. Script and questions are in `evaluation/`, results and known misses in `evaluation/results/README.md`.
   - Private 40 of 46 with reranking and 39 without, on the same code. Cloud got 38 of the 40 it answered, on slightly older code; Gemini was overloaded for the other 6.
   - Read the answers, not only the marks: two marked right had a wrong detail, and the rules now catch them.
@@ -74,6 +74,14 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 - [x] File colours and a calmer light theme (the user asked for them on 30 December): PDFs are red and tables green, only in the sidebar. Each row has its type's colour and icon. `colourSidebar` tints the whole sidebar for the open file, or when all files are one type. It works by changing `--doc` inside `aside`, so canvas drawings must ask their own element for a colour: `css('--doc', element)`. The user likes the dark theme as it is: `--hair` and `--edge` are transparent there.
 - [x] The app starts Ollama by itself (30 December): `start_ollama` in `llm.py` runs `ollama serve` when nothing answers, and it keeps running after the app stops. The user had Gemini overloaded while Ollama was closed, so nothing could answer. Tests never start it (`no_real_ollama` in `tests/conftest.py`).
 - [x] One "Download chat" button beside "New chat" replaces the Download button under every answer (the user asked for it on 30 December). `saveChat` in `app.js` writes the text file in the browser. Copy stays under each answer.
+- [x] Separate chats (the user asked for them on 30 December: several files per chat, nothing saved to disk). Built on the branch `separate-chats`.
+  - A `Chat` in `session.py` owns its `Workspace` (files, index, database) and its turns, and belongs to Cloud or Private for good. This also fixed a privacy gap: before, a file added in Private could be used by a Cloud question.
+  - "Add documents" starts a new chat unless the open one is empty. "Add to this chat" and dropping a file use the open chat. "New chat" became "Clear chat". Deleting a chat has no undo.
+  - Every event from the page names its chat. An event for a deleted chat is ignored, never moved to the open one.
+  - One question is answered at a time, oldest first; the others say "Waiting for your other chat".
+  - Files and questions wait until a switch is finished (`arrived()` in `app.js`). Before that, a file added right after clicking Private went to the Cloud chat.
+  - Python decides which chat is open. The page sees a new `state.chat` and redraws everything in `showChat`.
+  - Streamlit can handle two messages at the same moment (seen in 1 of 6 runs), so `handle()` holds a lock. Without it, an upload could arrive before its new chat existed.
 
 ### Resume here
 

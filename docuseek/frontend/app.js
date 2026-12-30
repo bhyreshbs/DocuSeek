@@ -4,6 +4,7 @@
    text, never as HTML, so a document can't inject code into the page. */
 
 let state = null;
+let shown = null; // the chat on the page. Every event names it, so nothing lands in another chat.
 const small = matchMedia('(max-width: 820px)'), medium = matchMedia('(min-width: 821px) and (max-width: 1240px)');
 const pick = id => document.getElementById(id);
 
@@ -27,10 +28,15 @@ const sessionId = (() => {
 
 function send(type, data = {}) {
   lastEvent = Math.max(lastEvent + 1, Date.now());
-  waiting.push({ n: lastEvent, type, ...data });
+  waiting.push({ n: lastEvent, type, chat: shown, ...data });
   sync();
   return lastEvent;
 }
+
+/* True until Python confirms a click that opens another chat. Files and questions wait for it, or something
+   added right after a click on Private would still go to the Cloud chat. */
+const moving = () => waiting.some(e => ['mode', 'switch', 'new', 'delete'].includes(e.type));
+async function arrived() { while (moving()) await wait(30); }
 
 /* Every message makes Python handle the waiting events and send back the newest state */
 let askedAt = 0; // when the last message was sent, or 0 once it is answered
@@ -54,10 +60,11 @@ addEventListener('message', event => {
   state = event.data.args.state;
   const left = waiting.filter(e => e.n > state.ack), confirmed = left.length < waiting.length;
   waiting = left;
+  if (state.chat !== shown) showChat();
   const newParts = drawViewer();
   partsSeen = Math.max(partsSeen, ...state.parts.map(part => part.n));
   if (confirmed || newParts) sync(); // forget confirmed events, so an uploaded file isn't sent again
-  if (opened) restore();
+  if (opened && state.modeProblem) send('mode', { mode: state.mode }); // check again, it may be solved by now
   draw();
 });
 
@@ -90,6 +97,7 @@ function addRow(doc, fresh, before) {
   rows.set(doc.id, li);
 
   let hint;
+  const chat = shown; // another chat may be open when the 5 seconds end
   holdToDelete(del, () => li.querySelector('.paper'), {
     tap() {
       small.textContent = 'Hold the bin to delete';
@@ -104,7 +112,7 @@ function addRow(doc, fresh, before) {
       li.innerHTML = '<div class="undo"><span></span><button type="button">Undo</button><i></i></div>';
       li.querySelector('span').textContent = doc.name + ' deleted';
       const gone = setTimeout(() => {
-        send('forget', { id: doc.id });
+        send('forget', { id: doc.id, chat });
         li.classList.add('gone');
         setTimeout(() => { li.remove(); drawEmpty(); }, 420);
       }, 5000);
@@ -117,7 +125,13 @@ function addRow(doc, fresh, before) {
   });
 }
 
-const drawEmpty = () => pick('nodocs').hidden = pick('docs').children.length > 0;
+function drawEmpty() {
+  const empty = !pick('docs').children.length, other = state.mode === 'Cloud' ? 'Private' : 'Cloud';
+  pick('nodocs').hidden = !empty;
+  pick('here').hidden = pick('addhere').hidden = empty;
+  const text = 'No documents here yet. Add a PDF, CSV or Excel file to start.' + (state.otherChats ? ` Your ${count(state.otherChats, other + ' chat')} ${state.otherChats === 1 ? 'is' : 'are'} under ${other}.` : '');
+  if (pick('nodocs').textContent !== text) pick('nodocs').textContent = text;
+}
 
 function drawDocuments() {
   if (!waiting.length) { // otherwise Python's list doesn't include the latest click yet
@@ -129,7 +143,7 @@ function drawDocuments() {
   }
   drawEmpty();
   markOpenRow();
-  pick('sample').hidden = state.documents.some(d => state.samples.includes(d.name)) || queue.some(f => f.sample) || (!small.matches && !pick('start').hidden); // the start screen has this button too
+  pick('sample').hidden = state.documents.some(d => state.samples.includes(d.name)) || queue.some(({ file }) => file.sample) || (!small.matches && !pick('start').hidden); // the start screen has this button too
 }
 
 /* Red for PDFs, green for tables: the open file decides, or else all files together if they are one type */
@@ -142,14 +156,19 @@ function colourSidebar() {
 }
 
 /* ---------- Uploads: one at a time, the rest wait in a queue ---------- */
-const queue = [];
+const queue = []; // { file, chat }: the chat was chosen when the file was picked
 let uploading = 0; // the event number of the current upload
-const uploader = new Uploader(pick('up'), { pick: () => pick('file').click() });
+const uploader = new Uploader(pick('up'), { pick: () => choose(false) });
+pick('up').querySelector('.up-btn').title = 'Starts a new chat with your files';
 const kindOf = name => name.toLowerCase().endsWith('.pdf') ? 'PDF' : 'TABLE';
 
-function addFiles(files) {
-  if (!files.length) return;
-  queue.push(...files);
+/* New files start a new chat, unless the open one is still empty or here is true. Files picked together stay together. */
+async function addFiles(files, here = false) {
+  if (!files.length || !state) return;
+  await arrived();
+  const empty = !state.documents.length && !state.turns.length && !asker.busy && !uploading && !queue.length;
+  const chat = here || empty ? shown : send('new');
+  queue.push(...files.map(file => ({ file, chat })));
   if (small.matches) go('documents'); // show the progress, wherever the files came from
   else setSidebar(true);
   nextUpload();
@@ -158,13 +177,13 @@ function addFiles(files) {
 async function nextUpload() {
   if (uploading || !queue.length || !state) return;
   uploading = 1;
-  const file = queue.shift(), entry = { name: file.name, kind: kindOf(file.name) };
+  const { file, chat } = queue.shift(), entry = { name: file.name, kind: kindOf(file.name) };
   let ok = false;
   if (file.size > state.maxFileMb * 1024 * 1024) {
     uploader.open(entry);
     uploader.fail(`This file is larger than ${state.maxFileMb} MB.`);
   } else {
-    uploading = file.sample ? send('sample', { name: file.name }) : send('upload', { name: file.name, data: await toBase64(file) });
+    uploading = file.sample ? send('sample', { chat, name: file.name }) : send('upload', { chat, name: file.name, data: await toBase64(file) });
     ok = await uploader.follow(entry, () => state.upload?.id === uploading ? state.upload : null);
   }
   uploading = 0;
@@ -179,9 +198,12 @@ const toBase64 = file => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-pick('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+let here = false; // what the open file window is for: this chat, or a new one
+function choose(forThisChat) { here = forThisChat; pick('file').click(); }
+pick('file').onchange = e => { addFiles([...e.target.files], here); e.target.value = ''; };
+pick('addhere').onclick = () => choose(true);
 pick('sample').onclick = pick('startsample').onclick = () => addFiles(state.samples.map(name => ({ name, size: 0, sample: true })));
-pick('startadd').onclick = () => pick('file').click();
+pick('startadd').onclick = () => choose(true);
 
 /* Files can be dropped anywhere in the window */
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
@@ -195,10 +217,10 @@ addEventListener('drop', e => {
   if (!hasFiles(e)) return;
   e.preventDefault();
   dragging(false);
-  addFiles([...e.dataTransfer.files]);
+  addFiles([...e.dataTransfer.files], true); // dropped on the open chat
 });
 uploader.box.querySelector('.up-retry').addEventListener('click', () => {
-  queue.length ? nextUpload() : pick('file').click();
+  queue.length ? nextUpload() : choose(true);
 });
 
 /* ---------- Chat ---------- */
@@ -265,7 +287,7 @@ function editQuestion(id, text, box) {
   form.onsubmit = event => {
     event.preventDefault();
     const changed = input.value.trim();
-    if (!changed || asker.busy) return;
+    if (!changed || asker.busy || moving()) return;
     for (const item of [box, ...later]) item.remove();
     askQuestion(changed, id);
   };
@@ -407,7 +429,7 @@ function turnAsText(turn, i) {
     ? [s.sql, '', s.columns.join(' | '), ...s.rows.map(row => row.map((value, i) => show(value, s.columns[i])).join(' | '))].join('\n')
     : [...(s.kind === 'web' ? [s.title, s.url] : []), s.excerpt.filter(Boolean).join(' ')].join('\n');
   const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${details(s)}`);
-  return [`Question ${i + 1}: ${turn.question}`, `Answer: ${turn.answer.text}`, ...(sources.length ? ['Sources:', ...sources] : []), turn.note || `Answered in ${turn.mode} mode.`].join('\n\n');
+  return [`Question ${i + 1}: ${turn.question}`, `Answer: ${turn.answer.text}`, ...(sources.length ? ['Sources:', ...sources] : []), turn.note || `Answered in ${state.mode} mode.`].join('\n\n');
 }
 
 function saveChat() {
@@ -431,6 +453,7 @@ const asker = new Asker(pick('ask'), {
 
 /* edit is the ID of the question that this one replaces */
 async function askQuestion(text, edit = null) {
+  await arrived();
   const typing = edit || document.activeElement === asker.input;
   closeEditor();
   const id = send('ask', { text, edit });
@@ -453,9 +476,16 @@ async function followQuestion(id) {
   drawTurns();
 }
 
-/* After a refresh: show the chat as it was, and pick up a question that is still running */
-function restore() {
-  if (state.modeProblem) send('mode', { mode: state.mode }); // check again, it may be solved by now
+/* ---------- The open chat. Python decides which one it is, and this shows it from the start ---------- */
+function showChat() {
+  shown = state.chat;
+  closeEditor();
+  asker.halt(); // a question of the last chat keeps running in Python
+  calmDown();
+  emptyThread();
+  rows.clear();
+  pick('docs').replaceChildren();
+  showViewer(false);
   for (const turn of state.turns) {
     addQuestion(turn.id, turn.question);
     addAnswer(turn, true, turn === state.turns.at(-1));
@@ -465,12 +495,56 @@ function restore() {
     addQuestion(running.id, running.name);
     followQuestion(running.id);
   }
+  pick('scroll').scrollTo({ top: 1e6, behavior: 'instant' });
 }
 
-/* "New chat" keeps the documents. It asks once more, because the chat can't be brought back. */
+function emptyThread() {
+  asked.clear();
+  answered.clear();
+  pick('thread').replaceChildren();
+  pick('start').hidden = false;
+  playStart();
+}
+
+/* ---------- The list of chats, for the mode that is on ---------- */
+const BUBBLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-7l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/></svg>';
+
+function drawChats() {
+  const list = pick('chats'), key = JSON.stringify([state.chat, state.mode, state.chats]);
+  if (list.dataset.key === key) return;
+  list.dataset.key = key;
+  pick('chatshead').hidden = !state.chats.length;
+  pick('chatshead').textContent = `${state.mode} chats`;
+  list.replaceChildren(...state.chats.map(chat => {
+    const li = el('li'), kind = chat.kinds.length === 1 ? chat.kinds[0] : ''; // files of both types: no colour
+    const open = el('button', 'open', (ICON[kind] ?? BUBBLE) + '<span class="t"><b></b><small></small></span>'), del = el('button', 'del fill', BIN);
+    if (kind) li.dataset.kind = kind;
+    open.type = del.type = 'button';
+    open.querySelector('b').textContent = open.title = chat.name;
+    const small = open.querySelector('small'), about = chat.running ? 'Answering' : `${count(chat.files, 'file')}, ${count(chat.questions, 'question')}`;
+    small.textContent = about;
+    open.setAttribute('aria-current', chat.id === state.chat);
+    open.onclick = () => {
+      send('switch', { chat: chat.id }); // also for the open chat, because the last click may not have reached Python yet
+      go('chat'); // on a phone, the list is on another page
+    };
+    del.setAttribute('aria-label', `Hold to delete the chat ${chat.name}`);
+    holdToDelete(del, () => open, {
+      tap() {
+        small.textContent = 'Hold the bin to delete';
+        setTimeout(() => small.textContent = about, 1800);
+      },
+      done() { li.remove(); send('delete', { chat: chat.id }); },
+    });
+    li.append(open, del);
+    return li;
+  }));
+}
+
+/* "Clear chat" keeps the documents. It asks once more, because the questions can't be brought back. */
 let sure;
-pick('new').onclick = () => {
-  const button = pick('new');
+pick('clear').onclick = () => {
+  const button = pick('clear');
   clearTimeout(sure);
   if (!button.classList.contains('sure')) {
     button.classList.add('sure');
@@ -482,21 +556,17 @@ pick('new').onclick = () => {
   closeEditor();
   asker.halt();
   send('clear');
-  asked.clear();
-  answered.clear();
-  pick('thread').replaceChildren();
-  pick('start').hidden = false;
-  playStart();
+  emptyThread();
   draw();
 };
 function calmDown() {
-  pick('new').classList.remove('sure');
-  pick('new').textContent = 'New chat';
+  pick('clear').classList.remove('sure');
+  pick('clear').textContent = 'Clear chat';
 }
 
 function drawTurns() {
   const clearing = waiting.some(e => e.type === 'clear');
-  pick('new').hidden = clearing || (!state.turns.length && !asker.busy);
+  pick('clear').hidden = clearing || (!state.turns.length && !asker.busy);
   pick('download').hidden = clearing || !state.turns.length;
   if (asker.busy || clearing) return; // the answer appears when the search animation ends
   for (const turn of state.turns) {
@@ -544,8 +614,8 @@ function drawMode(mode = state.mode, problem = state.modeProblem) {
 
 segment(pick('mode'), 'aria-pressed');
 pick('mode').onclick = e => {
-  const mode = e.target.closest('button')?.dataset.mode;
-  if (!mode || mode === state?.mode) return;
+  const button = e.target.closest('button'), mode = button?.dataset.mode;
+  if (!mode || !state || button.getAttribute('aria-pressed') === 'true') return; // state.mode can be one click behind
   send('mode', { mode });
   drawMode(mode, ''); // move the switch at once; Python confirms it a moment later
 };
@@ -577,6 +647,7 @@ playStart();
 function draw() {
   drawStart();
   drawDocuments();
+  drawChats();
   drawTurns();
   drawSuggestions();
   if (!waiting.some(e => e.type === 'mode')) drawMode();

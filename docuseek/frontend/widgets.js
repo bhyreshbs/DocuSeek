@@ -148,8 +148,8 @@ class Asker{
     for(const [i,name] of order.entries()){
       const over=()=>job()?.state==='done'||order.slice(i+1).some(s=>job()?.stages[s]);
       if(i&&!job()?.stages[name])continue;
-      this.phase(name,{found:true});const start=performance.now();
-      while(ok()&&(performance.now()-start<800||!over())){const n=job()?.notice;if(n&&this.say.textContent!==n)this.say.textContent=n;await wait(60)}
+      this.phase(name,{found:true});const start=performance.now(),text=this.say.textContent;
+      while(ok()&&(performance.now()-start<800||!over())){const n=job()?.notice||text;if(this.say.textContent!==n)this.say.textContent=n;await wait(60)}
       if(!ok())return false
     }
     if(job().found){this.phase('done',{web:job().web});await wait(900)}
