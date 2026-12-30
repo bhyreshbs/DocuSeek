@@ -8,7 +8,7 @@ import pytest
 from pydantic import BaseModel
 
 from docuseek import config
-from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, WithBackup, ask_json, ask_text, get_provider, start_ollama
+from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, OllamaProvider, RapidRouterProvider, WithBackup, ask_json, ask_text, get_provider, start_ollama
 
 
 class Reply(BaseModel):
@@ -58,6 +58,57 @@ def test_gemini_errors_are_clear_and_never_show_the_original_text(status, messag
     text = GeminiProvider._explain(error, "some-model")
     assert message in text
     assert "secret-key-123" not in text
+
+
+# RapidRouter
+
+def test_rapidrouter_sends_the_right_request_and_adds_up_the_cost(monkeypatch):
+    monkeypatch.setenv("RAPIDROUTER_API_KEY", "a-key")
+    sent = []
+
+    def handler(request):
+        sent.append(request)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}], "usage": {"cost": 0.002}})
+
+    provider = RapidRouterProvider(httpx.MockTransport(handler))
+    assert ask_json(provider, "s", "p", Reply).ok and ask_text(provider, "s", "p") == '{"ok": true}'
+    bodies = [json.loads(request.content) for request in sent]
+    assert str(sent[0].url) == "https://rapidrouter.ai/api/v1/chat/completions"
+    assert sent[0].headers["Authorization"] == "Bearer a-key"
+    assert bodies[0]["model"] == "anthropic/claude-haiku-5-5"
+    assert bodies[0]["response_format"]["json_schema"]["schema"] == Reply.model_json_schema()
+    assert "response_format" not in bodies[1]
+    assert provider.spent == pytest.approx(0.004)
+
+
+@pytest.mark.parametrize("status, message", [
+    (402, "credit is used up"), (401, "RAPIDROUTER_API_KEY"), (404, "doesn't know the model"), (429, "limit per minute"), (502, "having problems"),
+])
+def test_rapidrouter_errors_are_clear_and_never_show_the_original_text(monkeypatch, status, message):
+    monkeypatch.setenv("RAPIDROUTER_API_KEY", "a-key")
+    provider = RapidRouterProvider(httpx.MockTransport(lambda request: httpx.Response(status, json={"error": {"message": "secret-123"}})))
+    with pytest.raises(LLMError, match=message) as problem:
+        provider.generate("s", "p")
+    assert "secret-123" not in str(problem.value)
+
+
+@pytest.mark.parametrize("error, message", [(httpx.ReadTimeout("x"), "too long"), (httpx.ConnectError("x"), "Could not reach")])
+def test_rapidrouter_connection_problems_are_clear(monkeypatch, error, message):
+    monkeypatch.setenv("RAPIDROUTER_API_KEY", "a-key")
+
+    def handler(request):
+        raise error
+
+    with pytest.raises(LLMError, match=message):
+        RapidRouterProvider(httpx.MockTransport(handler)).generate("s", "p")
+
+
+def test_the_key_decides_who_answers_in_cloud_mode_but_never_in_private(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "a-key")
+    assert isinstance(get_provider(CLOUD), GeminiProvider)
+    monkeypatch.setenv("RAPIDROUTER_API_KEY", "a-key")
+    assert isinstance(get_provider(CLOUD), RapidRouterProvider)
+    assert isinstance(get_provider(PRIVATE), OllamaProvider)
 
 
 # Ollama

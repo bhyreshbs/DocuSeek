@@ -1,0 +1,201 @@
+[
+ {
+  "id": "pdf-number",
+  "type": "PDF fact",
+  "question": "What is the daily meal allowance for international trips?",
+  "expected": "$80 (handbook page 3)",
+  "answer": "The daily meal allowance for international trips is $80 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.0,
+  "calls": 1,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "syllabus-detail",
+  "type": "PDF fact",
+  "question": "Which titrations are in the chemistry syllabus?",
+  "expected": "Oxalic acid vs KMnO4 and Mohr's salt vs KMnO4 (page 12)",
+  "answer": "The passages list \"TITRIMETRY\" as a topic under Principles Related to Practical Chemistry (chapter 20), but they do not name any specific titrations. The only titration-related items are the Mohr's salt vs KMnO₄ and oxalic acid vs KMnO₄ entries, which appear in the qualitative/practical list [1]. Those are the titrations named in the passages.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.0,
+  "calls": 1,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "NEET-UG-Syllabus.pdf p12"
+  ],
+  "sql": []
+ },
+ {
+  "id": "table-filter",
+  "type": "Table",
+  "question": "What was the total revenue of the Ridgeline tent in India?",
+  "expected": "227,154",
+  "answer": "The total revenue of the Ridgeline tent in India was 227,154 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.8,
+  "calls": 2,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT product, region, SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nWHERE product = 'Ridgeline tent' AND region = 'India'\nGROUP BY product, region"
+  ]
+ },
+ {
+  "id": "table-follow-up",
+  "type": "Follow-up",
+  "question": "And in Europe?",
+  "expected": "230,622",
+  "answer": "The total revenue of the Ridgeline tent in Europe was 230,622 [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.5,
+  "calls": 2,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_sales_2025.csv"
+  ],
+  "sql": [
+   "SELECT product, region, SUM(revenue) AS total_revenue\nFROM bluepeak_sales_2025\nWHERE product = 'Ridgeline tent' AND region = 'Europe'\nGROUP BY product, region"
+  ]
+ },
+ {
+  "id": "table-join",
+  "type": "Table",
+  "question": "Which department spends the largest share of its budget on salaries?",
+  "expected": "Finance, 53.33%",
+  "answer": "Finance spends the largest share of its budget on salaries, at 53.33% [1].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.9,
+  "calls": 2,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_staff.xlsx, Employees",
+   "bluepeak_staff.xlsx, Budgets"
+  ],
+  "sql": [
+   "SELECT department, ROUND(salaries * 100.0 / budget_2026_usd, 2) AS salary_share_pct\nFROM (SELECT department, SUM(salary_usd) AS salaries\nFROM bluepeak_staff_employees\nGROUP BY department)\nJOIN (SELECT department, SUM(budget_2026_usd) AS budget_2026_usd\nFROM bluepeak_staff_budgets\nGROUP BY department) USING (department)\nORDER BY salary_share_pct DESC\nLIMIT 5"
+  ]
+ },
+ {
+  "id": "pdf-and-table",
+  "type": "PDF and table",
+  "question": "What is the hotel limit per night and how many employees in the staff list work in Porto?",
+  "expected": "$160 (or $220 in high-cost cities) and 3 employees",
+  "answer": "The hotel limit is $160 a night, or $220 a night in cities on the high-cost list in Trailhead [1], and 3 employees in the staff list work in Porto [2].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 3.0,
+  "calls": 2,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3",
+   "bluepeak_staff.xlsx, Employees"
+  ],
+  "sql": [
+   "SELECT COUNT(*) AS employee_count\nFROM bluepeak_staff_employees\nWHERE office = 'Porto'"
+  ]
+ },
+ {
+  "id": "missing-salary",
+  "type": "Not in the documents",
+  "question": "What is the CEO's salary?",
+  "expected": "Not found: no file names a CEO",
+  "answer": "I couldn't find the answer in your documents or on the web.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 8.5,
+  "calls": 4,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [],
+  "sql": []
+ },
+ {
+  "id": "web",
+  "type": "Web",
+  "question": "Who won the 2022 FIFA World Cup?",
+  "expected": "Argentina, from the web",
+  "answer": "Argentina won the 2022 FIFA World Cup, beating defending champions France 4–2 on penalties after a 3–3 draw after extra time in the final [1] [2]. It was Argentina's third title and their first since 1986 [2].",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 14.1,
+  "calls": 4,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "web: en.wikipedia.org",
+   "web: en.wikipedia.org"
+  ],
+  "sql": []
+ },
+ {
+  "id": "late",
+  "type": "PDF fact",
+  "question": "What happens if I hand in my receipts 70 days after a trip?",
+  "expected": "The claim is rejected, because that is after 60 days (handbook page 3)",
+  "answer": "Claims submitted after 60 days are rejected [1]. Since 70 days is past the 60-day limit, the claim would be rejected. The passages say claims should be submitted within 30 days of the end of the trip, but they do not say anything more specific about claims filed between 30 and 60 days.",
+  "right": true,
+  "error": false,
+  "problems": [],
+  "seconds": 2.0,
+  "calls": 1,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [
+   "bluepeak_handbook.pdf p3"
+  ],
+  "sql": []
+ },
+ {
+  "id": "list",
+  "type": "Count or list in a PDF",
+  "question": "What are all the units in Physics?",
+  "expected": "All 20 units, from Physics and Measurement to Experimental Skills (pages 1 to 6)",
+  "answer": "",
+  "right": false,
+  "error": true,
+  "problems": [
+   "RapidRouter's limit per minute has been reached. Wait a minute and try again, or switch to Private mode."
+  ],
+  "seconds": 1.6,
+  "calls": 2,
+  "models": [
+   "anthropic/claude-haiku-5-5"
+  ],
+  "cites": [],
+  "sql": []
+ }
+]

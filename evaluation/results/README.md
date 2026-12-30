@@ -26,3 +26,12 @@ Cloud ran before the last edits to `router.py` and `table_search.py`. Gemini was
 - `pdf-and-table`: the numbers are right, but it adds that the $160 hotel limit is "for domestic trips", which the handbook doesn't say.
 
 Not in the question set: after "What species was the heaviest penguin?", the follow-up "Which island is it from?" adds up the weights per island and can name the wrong one.
+
+## Claude Haiku 5.5, ten questions
+
+`haiku10.json` has ten of the 46 questions, answered by Claude Haiku 5.5 through RapidRouter on 30 December 2026. It is a small test, so don't compare it with the full runs above.
+
+- 9 right. `list` got no answer, because RapidRouter returned error 429 (too many requests).
+- On the same ten questions, Gemini also got 9 right, one of them (`missing-salary`) only on the retry. It missed `list`.
+- Median time on the 9 that both got right: 2.8 s for Haiku, 7.6 s for Gemini. Cost: $0.007 for all ten.
+- `syllabus-detail` is marked right, but the answer is clumsy: it says no titrations are named, then names both.

@@ -12,7 +12,7 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 - **Download the chat:** one button saves every question and answer with its sources as a text file.
 - **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
 - **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and "Add to this chat" puts more files in the open one.
-- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to Google.
+- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to the cloud. With a paid RapidRouter key, Claude Haiku can answer instead of Gemini.
 
 ![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
 
@@ -45,8 +45,8 @@ The router uses simple rules, so most questions need only one or two LLM calls.
 
 You need Python 3.12 and at least one of these:
 
-- **Cloud mode:** a free [Gemini API key](https://aistudio.google.com/apikey).
-- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer, and the app starts Ollama by itself if it isn't running. The app starts in this mode when there is no Gemini key.
+- **Cloud mode:** a free [Gemini API key](https://aistudio.google.com/apikey). Or a paid [RapidRouter](https://rapidrouter.ai) key, which makes Claude Haiku 5.5 answer instead of Gemini.
+- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer, and the app starts Ollama by itself if it isn't running. The app starts in this mode when there is no cloud key.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -73,7 +73,7 @@ For Cloud mode, add your key to `.env`. Then check the setup. The first run down
 python scripts/check_setup.py
 ```
 
-One mode is enough: if you only set up Cloud or only Private, the check for the other one fails, and that is fine. Set up both if you can. When Gemini is overloaded or out of free requests, the model on your computer takes over and the answer says so. It never works the other way, so Private questions are never sent to Gemini.
+One mode is enough: if you only set up Cloud or only Private, the check for the other one fails, and that is fine. Set up both if you can. When the cloud model fails, for example because Gemini is overloaded, the model on your computer takes over and the answer says so. It never works the other way, so Private questions are never sent to the cloud.
 
 **Windows:** if you get "file not found" errors while installing, Controlled Folder Access may be stopping Python from writing inside `Documents`. Move the project to another folder, or allow Python in Windows Security.
 
@@ -91,7 +91,7 @@ streamlit run app.py
 
 The page opens in a few seconds, and the search models load in the background. The first file or question may wait for them.
 
-Click "Try the sample files" and ask "What is the daily meal allowance?" or "Which region had the highest revenue?". One question can use both kinds of file: "What is the daily meal allowance and how many people work in Sales?" The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
+Click "Try the sample files" and ask "What is the daily meal allowance?" or "Which region had the highest revenue?". One question can use both kinds of file: "What is the daily meal allowance and how many people work in Sales?" The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products, and RapidRouter passes your text on to Anthropic.
 
 ## How it works
 
@@ -99,7 +99,7 @@ Click "Try the sample files" and ask "What is the daily meal allowance?" or "Whi
 2. `indexing.py` cuts pages into chunks and builds two indexes: FAISS for meaning and BM25 for keywords.
 3. `retrieval.py` searches both, merges the results and reranks them. The LLM usually gets the best five.
 4. `answering.py` asks the LLM to answer from those chunks only, and to say if they don't contain the answer.
-5. `llm.py` sends every LLM request, to Gemini or Ollama depending on the switch in the sidebar. Cloud mode tries two Gemini models before it uses Ollama.
+5. `llm.py` sends every LLM request, to the cloud or to Ollama depending on the switch in the sidebar. In Cloud mode that is Claude Haiku if there is a RapidRouter key, and otherwise two Gemini models. If they fail, Ollama answers.
 6. `router.py` chooses the PDFs, the tables or both, and runs these steps in order. `pipeline.py` offers the whole app as one class with no screen.
 
 Tables take a different path to the same answer step:
@@ -142,11 +142,13 @@ I tested 46 questions with known answers on 30 December 2026: facts in PDFs, tab
 |---|---|---|
 | Private, with reranking | 40 of 46 | 12 s |
 | Private, no reranking | 39 of 46 | 12 s |
-| Cloud, with reranking | 38 of the 40 answered | 4 s |
+| Cloud with Gemini, with reranking | 38 of the 40 answered | 4 s |
 
 Times are for the 35 main questions, on a laptop. On this small test, reranking made a difference to one question: without it, a list of units had four missing. The Cloud run was done just before the last changes to the router and the SQL step.
 
 Gemini's free tier was overloaded for 6 questions, even after a retry. The test calls Gemini directly. In the app, the model on your computer answers when that happens.
+
+I also asked Claude Haiku 5.5 ten of these questions, a small test to save credit. It got 9 right, and the other one hit a rate limit. Gemini got the same 9 right. On those, the median time was 2.8 s for Haiku and 7.6 s for Gemini. The ten questions cost $0.007 in total.
 
 ### Known limits
 

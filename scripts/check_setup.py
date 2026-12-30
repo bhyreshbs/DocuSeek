@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from docuseek import config  # noqa: E402
-from docuseek.llm import CLOUD, PRIVATE, LLMError, ask_text, get_provider  # noqa: E402
+from docuseek.llm import CLOUD, PRIVATE, LLMError, ask_text, cloud_service, get_provider  # noqa: E402
 
 PACKAGES = ["streamlit", "google.genai", "httpx", "pymupdf", "torch", "sentence_transformers", "faiss",
             "rank_bm25", "numpy", "duckdb", "pandas", "openpyxl", "ddgs", "dotenv", "pytest"]
@@ -75,7 +75,7 @@ if __name__ == "__main__":
             pool.submit(run, "Embedding and reranker models", check_models),
             pool.submit(run, "DuckDB query", check_duckdb),
             pool.submit(run, "Web search", check_web),
-            pool.submit(run, "Gemini (Cloud mode)", lambda: check_llm(CLOUD)),
+            pool.submit(run, f"{cloud_service().name} (Cloud mode)", lambda: check_llm(CLOUD)),
             pool.submit(run, "Ollama (Private mode)", lambda: check_llm(PRIVATE)),
         ]
         results += [job.result() for job in jobs]

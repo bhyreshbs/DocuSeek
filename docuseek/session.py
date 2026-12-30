@@ -18,7 +18,7 @@ from threading import Lock
 
 from docuseek import config
 from docuseek.indexing import get_embedder
-from docuseek.llm import CLOUD, PRIVATE, LLMError, WithBackup, get_provider
+from docuseek.llm import CLOUD, PRIVATE, LLMError, WithBackup, cloud_service, get_provider
 from docuseek.loaders import DocumentError
 from docuseek.pipeline import Document, Workspace
 from docuseek.progress import Cancelled
@@ -121,7 +121,7 @@ def suggest(document: Document) -> str:
 
 class Session:
     def __init__(self) -> None:
-        self.mode = CLOUD if config.get_key("GEMINI_API_KEY") else PRIVATE  # without a key, start with Ollama
+        self.mode = CLOUD if any(map(config.get_key, config.CLOUD_KEYS)) else PRIVATE  # without a key, start with Ollama
         self.chats = {1: Chat(1, CLOUD), 2: Chat(2, PRIVATE)}  # later chats get the number of the event that made them
         self._open_chat = {CLOUD: 1, PRIVATE: 2}  # each mode remembers which chat was open
         self.upload: Job | None = None
@@ -156,6 +156,7 @@ class Session:
             "ack": self.last_event,
             "busy": self.busy(),
             "mode": self.mode,
+            "cloud": {"name": cloud_service().name, "sentTo": cloud_service().sent_to},
             "modeProblem": self._mode_problem,
             "chat": chat.id,
             "chats": lists[self.mode],  # newest first

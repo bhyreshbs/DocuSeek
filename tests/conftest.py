@@ -35,7 +35,8 @@ class FakeProvider:
 def no_real_key(monkeypatch, tmp_path):
     """Tests never see the real .env, so they can't use up the free limit."""
     monkeypatch.setattr(config, "ENV_FILE", tmp_path / ".env")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    for name in config.CLOUD_KEYS:
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture(autouse=True)

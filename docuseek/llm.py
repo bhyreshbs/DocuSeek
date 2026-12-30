@@ -1,7 +1,7 @@
-"""One interface for all LLM calls, with two providers: Gemini (cloud) and Ollama (this laptop).
+"""One interface for all LLM calls, with three providers: RapidRouter or Gemini (cloud), and Ollama (this laptop).
 
 The rest of the app only uses get_provider(), ask_text() and ask_json(), so it never needs to
-know which LLM is answering. WithBackup lets the laptop step in when Gemini fails. Nothing ever
+know which LLM is answering. WithBackup lets the laptop step in when the cloud fails. Nothing ever
 switches the other way, so a Private question is never sent to the cloud.
 """
 
@@ -47,6 +47,7 @@ class GeminiProvider:
     """Google Gemini, through the Interactions API. If a model is overloaded or out of free requests, the next one is tried."""
 
     mode = CLOUD
+    name, sent_to = "Gemini", "Google"  # shown on the page
 
     def __init__(self) -> None:
         self._paused: dict[str, tuple[float, LLMError]] = {}  # model -> when to try it again, and what went wrong
@@ -130,6 +131,64 @@ def _gemini_client(api_key: str) -> genai.Client:
         timeout=config.GEMINI_TIMEOUT_SECONDS * 1000, retry_options=types.HttpRetryOptions(attempts=1)
     )
     return genai.Client(api_key=api_key, http_options=options)
+
+
+class RapidRouterProvider:
+    """Claude Haiku through RapidRouter, a paid service with the same API format as OpenAI."""
+
+    mode = CLOUD
+    name, sent_to = "Claude Haiku", "RapidRouter, which passes them to Anthropic"  # shown on the page
+
+    def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
+        self.spent = 0.0  # US dollars since the app started
+        self._http = httpx.Client(base_url=config.RAPIDROUTER_URL, timeout=config.RAPIDROUTER_TIMEOUT_SECONDS, transport=transport)
+
+    def check(self) -> None:
+        self._key()
+
+    def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
+        request = {
+            "model": config.RAPIDROUTER_MODEL,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "reasoning_effort": config.RAPIDROUTER_EFFORT,
+            "max_tokens": config.RAPIDROUTER_MAX_TOKENS,
+        }
+        if schema:
+            request["response_format"] = {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
+        try:
+            response = self._http.post("/chat/completions", json=request, headers={"Authorization": f"Bearer {self._key()}"})
+        except httpx.TimeoutException as error:
+            raise LLMError("RapidRouter took too long to answer. Try again in a moment, or switch to Private mode.") from error
+        except httpx.HTTPError as error:
+            raise LLMError("Could not reach RapidRouter. Check your internet connection, or switch to Private mode.") from error
+        if response.is_error:
+            raise LLMError(self._explain(response.status_code))
+        reply = response.json()
+        self.spent += reply.get("usage", {}).get("cost") or 0
+        text = reply["choices"][0]["message"]["content"]
+        if not text:
+            raise LLMError("Claude Haiku returned an empty answer. Try rephrasing the question.")
+        return text
+
+    @staticmethod
+    def _key() -> str:
+        key = config.get_key("RAPIDROUTER_API_KEY")
+        if not key:
+            raise LLMError("No RapidRouter API key found. Add RAPIDROUTER_API_KEY to your .env file and refresh the page, or use Private mode.")
+        return key
+
+    @staticmethod
+    def _explain(status: int) -> str:
+        """Turn an error status into a clear message."""
+        if status == 402:
+            return "The RapidRouter credit is used up. Add credit on rapidrouter.ai, or remove RAPIDROUTER_API_KEY from .env to use Gemini."
+        if status in (400, 401, 403):
+            return f"RapidRouter rejected the request (error {status}). Check that RAPIDROUTER_API_KEY in .env is correct."
+        if status == 404:
+            return f"RapidRouter doesn't know the model {config.RAPIDROUTER_MODEL}. Check RAPIDROUTER_MODEL in config.py."
+        if status == 429:
+            return "RapidRouter's limit per minute has been reached. Wait a minute and try again, or switch to Private mode."
+        return f"RapidRouter is having problems (error {status}). Try again in a moment, or switch to Private mode."
 
 
 _starting = Lock()  # several threads can need Ollama at the same moment
@@ -247,10 +306,20 @@ class WithBackup:
         return f"{reason}, so the model on this laptop answered." if self.problem else ""
 
 
-@lru_cache(maxsize=None)
+def cloud_service() -> type[RapidRouterProvider] | type[GeminiProvider]:
+    """Claude Haiku answers in Cloud mode when there is a RapidRouter key. Otherwise Gemini does."""
+    return RapidRouterProvider if config.get_key("RAPIDROUTER_API_KEY") else GeminiProvider
+
+
 def get_provider(mode: str) -> Provider:
     """Return the provider for the mode the user picked."""
-    return {CLOUD: GeminiProvider, PRIVATE: OllamaProvider}[mode]()
+    return _create(OllamaProvider if mode == PRIVATE else cloud_service())
+
+
+@lru_cache(maxsize=None)
+def _create(provider: type[Provider]) -> Provider:
+    """Create each provider once, so it keeps its connection and remembers which models are paused."""
+    return provider()
 
 
 def ask_text(provider: Provider, system: str, prompt: str) -> str:

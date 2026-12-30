@@ -20,13 +20,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from docuseek import config, router  # noqa: E402
-from docuseek.llm import CLOUD, PRIVATE, LLMError, get_provider  # noqa: E402
+from docuseek.llm import CLOUD, PRIVATE, GeminiProvider, LLMError, get_provider  # noqa: E402
 from docuseek.pipeline import Workspace  # noqa: E402
 from docuseek.router import Answer, TableSource, WebSource  # noqa: E402
 from docuseek.web_search import WebResult, search_web  # noqa: E402
 
 FOLDERS = [ROOT / "sample_data", ROOT / "evaluation" / "data"]
-CLOUD_PAUSE_SECONDS = 12  # between questions, because free requests are limited per minute
+GEMINI_WAIT_SECONDS = 12  # between questions, because free requests are limited per minute
 
 
 class Recorder:
@@ -35,7 +35,7 @@ class Recorder:
     def __init__(self, provider) -> None:
         self.mode, self._provider = provider.mode, provider
         self.calls, self.models = 0, []
-        if provider.mode == CLOUD:
+        if isinstance(provider, GeminiProvider):  # it can answer with either of two models
             ask = provider._ask
 
             def noted(client, model, *rest):
@@ -48,8 +48,8 @@ class Recorder:
     def generate(self, system: str, prompt: str, schema: dict | None = None) -> str:
         self.calls += 1
         text = self._provider.generate(system, prompt, schema)
-        if self.mode == PRIVATE:
-            self.models.append(config.OLLAMA_MODEL)
+        if not isinstance(self._provider, GeminiProvider):
+            self.models.append(config.OLLAMA_MODEL if self.mode == PRIVATE else config.RAPIDROUTER_MODEL)
         return text
 
 
@@ -151,14 +151,16 @@ def main() -> None:
         print(f"{'ERROR' if error else 'ok   ' if row['right'] else 'WRONG'} {seconds:5.1f} s  {item['id']}: {text or problems}\n"
               f"               {row['cites']} {row['models']} {'' if row['right'] else problems}", flush=True)
         args.out.write_text(json.dumps(report, indent=1, ensure_ascii=False), "utf-8")
-        if args.mode == "cloud":
-            time.sleep(CLOUD_PAUSE_SECONDS)
+        if isinstance(provider, GeminiProvider):
+            time.sleep(GEMINI_WAIT_SECONDS)
 
     answered = [row for row in report if not row["error"]]
     print(f"\n{sum(row['right'] for row in answered)} of {len(answered)} right, {len(report) - len(answered)} without an answer from the model")
     if answered:
         times = [row["seconds"] for row in answered]
         print(f"Time per question: median {median(times):.1f} s, slowest {max(times):.1f} s")
+    if spent := getattr(provider, "spent", 0):
+        print(f"Cost: ${spent:.4f}")
 
 
 if __name__ == "__main__":

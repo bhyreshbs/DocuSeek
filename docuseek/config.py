@@ -9,7 +9,15 @@ ENV_FILE = Path(__file__).parent.parent / ".env"
 
 APP_NAME = "DocuSeek"
 
-# Cloud LLM
+# Cloud LLM. With a RAPIDROUTER_API_KEY in .env, Claude Haiku answers through RapidRouter (paid). Without it, Gemini does (free).
+CLOUD_KEYS = ("RAPIDROUTER_API_KEY", "GEMINI_API_KEY")
+RAPIDROUTER_URL = "https://rapidrouter.ai/api/v1"
+RAPIDROUTER_MODEL = "anthropic/claude-haiku-5-5"
+RAPIDROUTER_EFFORT = "low"  # how much the model thinks before it answers
+RAPIDROUTER_MAX_TOKENS = 4096  # thinking and reply together, which also limits what one request can cost
+RAPIDROUTER_TIMEOUT_SECONDS = 25
+
+# Gemini
 # Tried in this order. On 29 and 30 December 2026 the free 3.8 Flash only gave errors and timeouts, while Flash-Lite
 # answered in seconds, so Flash-Lite comes first. Each model has its own free limit.
 GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")

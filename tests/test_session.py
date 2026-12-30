@@ -250,9 +250,9 @@ def test_deleting_a_chat_opens_another_of_the_same_mode_and_late_events_are_igno
     assert view["chats"] == [] and names(view) == [] and view["chat"] == 11
 
 
-@pytest.mark.parametrize("key, mode", [("", PRIVATE), ("a-key", CLOUD)])
-def test_starts_in_private_mode_without_a_gemini_key(monkeypatch, llm, key, mode):
-    monkeypatch.setenv("GEMINI_API_KEY", key)
+@pytest.mark.parametrize("name, key, mode", [("GEMINI_API_KEY", "", PRIVATE), ("GEMINI_API_KEY", "a-key", CLOUD), ("RAPIDROUTER_API_KEY", "a-key", CLOUD)])
+def test_starts_in_private_mode_without_a_cloud_key(monkeypatch, llm, name, key, mode):
+    monkeypatch.setenv(name, key)
     monkeypatch.setattr(session_module, "get_provider", lambda mode: llm)
     assert session_module.Session().view()["mode"] == mode
 

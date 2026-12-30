@@ -596,20 +596,20 @@ function drawSuggestions() {
 
 /* ---------- Cloud or Private ---------- */
 const HINT = {
-  Cloud: 'Gemini writes the answers. If it fails, the model on this laptop takes over.',
-  Private: 'Answers are made on this laptop. Web searches still go online.',
+  Cloud: () => `${state.cloud.name} writes the answers. If it fails, the model on this laptop takes over.`,
+  Private: () => 'Answers are made on this laptop. Web searches still go online.',
 };
 const NOTE = {
-  Cloud: 'Your question and the matching text or rows are sent to Google.',
-  Private: "Your documents stay on this laptop. A question they can't answer is searched online.",
+  Cloud: () => `Your question and the matching text or rows are sent to ${state.cloud.sentTo}.`,
+  Private: () => "Your documents stay on this laptop. A question they can't answer is searched online.",
 };
 
 function drawMode(mode = state.mode, problem = state.modeProblem) {
   for (const b of pick('mode').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
-  const hint = pick('modehint'), text = problem || HINT[mode];
+  const hint = pick('modehint'), text = problem || HINT[mode]();
   hint.classList.toggle('bad', !!problem);
   if (hint.textContent !== text) hint.textContent = text;
-  pick('note').textContent = NOTE[mode];
+  pick('note').textContent = NOTE[mode]();
 }
 
 segment(pick('mode'), 'aria-pressed');
