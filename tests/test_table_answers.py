@@ -130,6 +130,17 @@ def test_follow_up_to_a_table_answer_uses_only_the_new_result(everything, llm):
     assert "<passage " not in llm.prompts[1] and "Ridgeline tent in India?" in llm.prompts[1]
 
 
+def test_a_follow_up_the_llm_declines_is_asked_again_with_the_earlier_question(everything, llm):
+    query = "SELECT SUM(revenue) AS total_revenue FROM bluepeak_sales_2025 WHERE region = 'Europe' AND product = 'Ridgeline tent'"
+    declined = '{"answerable": false, "sql": ""}'
+    first = "What was the total revenue of the Ridgeline tent in India?"
+    history = [(first, f"It was 227,154 [1].\n(SQL used: {query.replace('Europe', 'India')})")]
+    llm.replies = [declined, sql(query), reply("It was 230622 [1].", 1)]
+    assert everything.ask(llm, "And in Europe?", history).text == "It was 230,622 [1]."
+    assert "This follows the question" not in llm.prompts[0]
+    assert f'And in Europe? (This follows the question: "{first}")' in llm.prompts[1]
+
+
 def test_a_table_result_is_tried_alone_when_passages_got_in_the_way(everything, llm):
     llm.replies = [sql(REGIONS), reply(""), reply(""), reply("Canada sold the most [1].", 1)]
     assert everything.ask(llm, "Which regions sold the most of the meal allowance?", []).found

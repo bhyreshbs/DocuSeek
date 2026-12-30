@@ -121,21 +121,28 @@ def search_tables(
 
     history should be empty unless the question refers back to it.
 
-    If the query fails or finds nothing, the LLM gets two chances to correct it.
+    If the query fails or finds nothing, the LLM gets two chances to correct it. If it says that the tables can't
+    answer a follow-up like "And in Europe?", it is asked once more with the earlier question beside it.
     """
     turns = "\n".join(f"User: {escape(q, quote=False)}\nAssistant: {escape(a, quote=False)}" for q, a in history)
     question = table_part(question, tables)
+    asked = escape(question, quote=False)
     prompt = (
         f"<conversation>\n{turns or '(none)'}\n</conversation>\n\n"
         f"<tables>\n{describe(question, tables)}\n</tables>\n\n"
-        f"<question>\n{escape(question, quote=False)}\n</question>"
+        f"<question>\n{asked}\n</question>"
         + (FOLLOW_UP_REMINDER if history else "")
     )
-    request, warned = prompt, False
-    for _ in range(3):
+    request, warned, retry = prompt, False, bool(history)
+    for _ in range(3 + retry):
         reply = ask_json(provider, SQL_PROMPT, request, SqlQuery)
         if not (reply.answerable and reply.sql.strip()):
-            return None
+            if not retry:
+                return None
+            retry = False  # only a second try, because showing both questions first made other follow-ups worse
+            both = f'{asked} (This follows the question: "{escape(history[-1][0], quote=False)}")'
+            request = prompt = prompt.replace(f"<question>\n{asked}\n", f"<question>\n{both}\n")
+            continue
         try:
             result = database.query(reply.sql, tables)
             hint = "" if warned else not_added_up_hint(question, reply.sql, result.tables)
