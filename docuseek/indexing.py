@@ -4,15 +4,18 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from threading import Lock
+from typing import TYPE_CHECKING
 
 import faiss
 import numpy as np
 from rank_bm25 import BM25Okapi
-from sentence_transformers import SentenceTransformer
 
 from docuseek import config
 from docuseek.loaders import Page
 from docuseek.progress import OnProgress, ignore
+
+if TYPE_CHECKING:
+    from sentence_transformers import SentenceTransformer
 
 # Loading two models at the same moment from different threads can fail, so they take turns.
 MODEL_LOCK = Lock()
@@ -43,11 +46,14 @@ class DocumentIndex:
 
 
 @lru_cache(maxsize=1)
-def _load_embedder() -> SentenceTransformer:
+def _load_embedder() -> "SentenceTransformer":
+    # Imported here because it takes several seconds, and the page would stay blank until it is done
+    from sentence_transformers import SentenceTransformer
+
     return SentenceTransformer(config.EMBEDDING_MODEL, device="cpu")
 
 
-def get_embedder() -> SentenceTransformer:
+def get_embedder() -> "SentenceTransformer":
     """Return the embedding model, loading it the first time."""
     with MODEL_LOCK:
         return _load_embedder()

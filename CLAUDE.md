@@ -51,6 +51,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Tests never read the real `.env` (see `tests/conftest.py`).
 - [x] Phase 6, web search: runs only when the documents don't have the answer, and only the question (plus the previous question for a follow-up) goes online. Tested with real searches and the private model, and with the internet cut off.
   - `ddgs` was blocked after about 40 quick searches on 29 December, so Wikipedia's official search is the backup. Don't run many real searches in a row, above all before the demo. "No results found" from `ddgs` often means blocked.
+  - Since 30 December the sites in `WEB_SITES` are asked one at a time. ddgs's own choice mixed in sites that block it and could lose the results of a working one, so "blocked" was often wrong. If web search gets bad again, test each site alone with `backend=`.
   - The top 3 pages are opened and the reranker picks two parts of each, because previews leave out details such as live prices.
   - If the search fails, the LLM isn't asked at all. Questions about the user's own company must not be answered from the web (rule in `WEB_PROMPT`).
   - Known miss: "Who won the 2022 FIFA World Cup?", then "Who was their captain?" gave "not found" with the private model.
@@ -69,6 +70,11 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - Fresh-setup check: a new clone installed with uv, passed all tests and answered a question in Private mode without a key. `py -3.12` can't find a Python that uv installed, and uv needs `--index-strategy unsafe-best-match`; both are in the README.
   - No key was found in the git history.
 
+- [x] Edit and copy a question, and a running mark under it (the user asked for them on 30 December). An edit is an `ask` event with `edit` set to the old turn's ID; `session.py` drops that turn and every later one. Editing is hidden while a question runs. The mark is a `Scene` (`spark` in `widgets.js`).
+- [x] File colours and a calmer light theme (the user asked for them on 30 December): PDFs are red and tables green, only in the sidebar. Each row has its type's colour and icon. `colourSidebar` tints the whole sidebar for the open file, or when all files are one type. It works by changing `--doc` inside `aside`, so canvas drawings must ask their own element for a colour: `css('--doc', element)`. The user likes the dark theme as it is: `--hair` and `--edge` are transparent there.
+- [x] The app starts Ollama by itself (30 December): `start_ollama` in `llm.py` runs `ollama serve` when nothing answers, and it keeps running after the app stops. The user had Gemini overloaded while Ollama was closed, so nothing could answer. Tests never start it (`no_real_ollama` in `tests/conftest.py`).
+- [x] One "Download chat" button beside "New chat" replaces the Download button under every answer (the user asked for it on 30 December). `saveChat` in `app.js` writes the text file in the browser. Copy stays under each answer.
+
 ### Resume here
 
 All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). Left for the user: make the repo visible to RootsGoods, record the video, submit. The user also has new ideas to add first.
@@ -77,7 +83,8 @@ Useful to know:
 
 - Run the app: `.venv\Scripts\python -m streamlit run app.py`. Restart it after changing Python files.
 - Run tests with `python -m pytest`. Each file in `tests/` can run on its own, so they can run in parallel.
-- If Python can't write its cache inside `Documents`, set `PYTHONPYCACHEPREFIX` to a folder elsewhere.
+- Python can't write its cache inside `Documents`, so set `PYTHONPYCACHEPREFIX` to a folder elsewhere. Without it, every start recompiles all libraries.
+- `sentence_transformers` takes about 7 s to import, so it is imported inside `_load_embedder` and `_load_reranker`, never at the top of a file. On 30 December the page appeared after 9 s instead of 25 s, or 6 s with the cache folder.
 
 Windows note: Controlled Folder Access stops Python from writing inside `Documents`. Use uv to install packages, write files with the shell or editor, and don't change that setting.
 

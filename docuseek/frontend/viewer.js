@@ -45,6 +45,7 @@ function showViewer(open) {
 
 function markOpenRow() {
   for (const [id, li] of rows) li.classList.toggle('active', id === viewer.id);
+  colourSidebar(); // in app.js
 }
 
 /* Called for every new state from Python. Returns true if new pages or rows arrived. */

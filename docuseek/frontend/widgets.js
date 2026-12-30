@@ -6,7 +6,7 @@ const frame=()=>new Promise(requestAnimationFrame);
 const el=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)), wait=ms=>new Promise(r=>setTimeout(r,ms/speed));
 const tween=(ms,cb)=>new Promise(done=>{let t=0,last=performance.now();const f=now=>{t+=(now-last)*speed;last=now;cb(clamp(t/ms));t<ms?requestAnimationFrame(f):done(true)};requestAnimationFrame(f)});
-const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+const css=(n,at=root)=>getComputedStyle(at).getPropertyValue(n).trim(); // the sidebar has its own colours, so ask the element
 
 
 /* ---------- Liquid: a calm fill inside a button ----------
@@ -26,7 +26,7 @@ class Liquid{
     this.host.classList.toggle('full',this.L>this.white);
     const d=Math.min(2,devicePixelRatio||1),g=c.getContext('2d'),still=Math.abs(this.to-this.L)<.004&&Math.abs(this.vL)<.02,edge=this.to<=0||this.to>=1;
     if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
-    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.fillStyle=css(this.name);
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.fillStyle=css(this.name,this.host);
     if(still&&edge){this.L=this.to;if(this.to>=1)g.fillRect(0,0,w,h);return this.live=false}
     if(this.L>.004){const a=calm.matches?0:Math.min(3.2,h*.045)*Math.min(1,this.L*8),y=h*(1-this.L)-(this.L>.95?a:0);g.beginPath();g.moveTo(0,h);for(let x=0;x<=w+6;x+=6)g.lineTo(x,y+Math.sin(x*.026+this.t*2.2)*a+Math.sin(x*.05-this.t*1.5)*a*.35);g.lineTo(w+6,h);g.closePath();g.fill()}
     if(calm.matches)return this.live=false;requestAnimationFrame(this.tick)}
@@ -46,7 +46,7 @@ class Scene{
       this.s+=(this.prog-this.s)*(calm.matches?1:1-Math.exp(-14*dt));
       const box=(x,y,bw,bh,r,col,a=1,line)=>{if(bw<=0||bh<=0||a<=0)return;g.globalAlpha=Math.min(1,a);g.beginPath();g.roundRect(x,y,bw,bh,Math.max(0,Math.min(r,bw/2,bh/2)));if(line){g.strokeStyle=col;g.lineWidth=1.2;g.stroke()}else{g.fillStyle=col;g.fill()}g.globalAlpha=1};
       this.under?.(box,w,h,this.s,this.t,g);
-      const grey=css('--dim'),hot=this.on[0]==='#'?this.on:css(this.on);
+      const grey=css('--dim'),hot=this.on[0]==='#'?this.on:css(this.on,this.cv);
       this.p.forEach((q,i)=>{const k=calm.matches?1:1-Math.exp(-(9+i%4)*dt),to=this.fn(i,w,h,this.s,this.t);
         if(to.drop){q.fall+=1100*dt;q.y+=q.fall*dt;if(calm.matches)q.a=0;const lv=this.surface?.()??h;if(q.y>lv+6)q.a=0;if(q.y>H+40)q.a=0}
         else for(const m of ['x','y','w','h','r','on','a'])q[m]+=((to[m]??(m==='a'?1:0))-q[m])*k;
@@ -84,8 +84,8 @@ class Uploader{
   /* Files are being dragged over the window */
   drag(on){if(on&&this.is('idle')){this.state('drag');this.txt.textContent='Let go to add'}else if(!on&&this.is('drag'))this.reset()}
   is(s){return this.box.dataset.state===s} state(s){this.box.dataset.state=s} busy(){return this.is('work')||this.is('ready')}
-  reset(){this.state('idle');this.liq.tint('--doc').level(1);this.txt.textContent='Add documents';this.stage=null;this.scene.stop();const c=this.scene.cv;c.width=c.width}
-  open(file){this.file=file;this.kind=file.kind==='PDF'?'pdf':'table';this.stage=null;this.name.textContent=file.name;this.say.textContent='Opening the file';this.state('work');this.liq.level(0)}
+  reset(){delete this.box.dataset.kind;this.state('idle');this.liq.tint('--doc').level(1);this.txt.textContent='Add documents';this.stage=null;this.scene.stop();const c=this.scene.cv;c.width=c.width}
+  open(file){this.box.dataset.kind=file.kind;this.file=file;this.kind=file.kind==='PDF'?'pdf':'table';this.stage=null;this.name.textContent=file.name;this.say.textContent='Opening the file';this.state('work');this.liq.level(0)}
   update({stage,current=0,total=1,message}){
     if(stage==='error'){this.state('error');this.say.textContent=message;this.scene.stop();const c=this.scene.cv;c.width=c.width;this.liq.level(0);return}
     if(stage==='ready'){this.state('ready');this.say.textContent=SAY[this.kind].ready;this.scene.stop();this.liq.level(1);setTimeout(()=>{if(this.is('ready')){this.scene.cv.style.zIndex=1;this.scene.show(tick(1),{prog:1,on:'#ffffff',reset:true})}},260/speed);return}
@@ -115,6 +115,8 @@ class Uploader{
 }
 
 /* ---------- Ask. follow() plays the real phases: searching, querying, checking, web, done ---------- */
+/* under the question: six dots turn while they gather and open again */
+const spark=(i,w,h,s,t)=>{const open=(1+Math.cos(t*2.6))/2,a=t*1.8+i*Math.PI/3,R=4.5+open*6.5,z=5.6-open*1.2;return{x:w/2+Math.cos(a)*R,y:h/2+Math.sin(a)*R,w:z,h:z,r:z/2,on:1}};
 /* a small table, read row by row */
 const scan=(i,w,h,s,t)=>{const c=i%5,r=i/5|0;return{x:w/2+(c-2)*15,y:h/2+(r-1)*10,w:11,h:5,r:2,on:r===(t*3.2|0)%3?1:.1}};
 const seek=(i,w,h,s,t)=>{const d=i/5|0,l=i%5,cx=w/2+(d-1)*30,lx=w/2+Math.sin(t*2.6)*32,ww=20*(l===4?.55:1);return{x:cx-10+ww/2,y:h/2+(l-2)*5.2,w:ww,h:2.8,r:1.4,on:Math.abs(cx-lx)<13?1:.1}};
@@ -157,16 +159,15 @@ class Asker{
   halt(){this.run=null;this.phase('idle')}
 }
 
-/* ---------- Download. Empties, saves the file, then refills ---------- */
+/* ---------- Download. Fills, saves the file, then empties ---------- */
 class Downloader{
   constructor(box,save,label='Download'){
     this.box=box;this.save=save;this.label=label;box.dataset.state='idle';
     box.innerHTML=`<button type="button" class="fill"><svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><g class="tray"><path d="M12 4v10M8 10l4 4 4-4"/><path d="M5 19h14"/></g><path class="tick" d="M5 13l5 5 9-11"/></svg><span role="status">${label}</span></button>`;
-    this.btn=box.querySelector('button');this.txt=box.querySelector('span');this.liq=new Liquid(this.btn,{level:1});this.btn.onclick=()=>this.play()
+    this.btn=box.querySelector('button');this.txt=box.querySelector('span');this.liq=new Liquid(this.btn);this.btn.onclick=()=>this.play()
   }
-  set(p){this.box.dataset.state='busy';this.liq.level(p);const t=`Writing ${Math.round(p*100)}%`;if(this.txt.textContent!==t)this.txt.textContent=t}
-  async finish(){this.box.dataset.state='done';this.liq.level(1);this.txt.textContent='Saved';await wait(1500);this.box.dataset.state='idle';this.txt.textContent=this.label}
-  async play(){if(this.box.dataset.state!=='idle')return;this.set(0);await wait(380);this.save();this.set(1);await wait(320);this.finish()}
+  async finish(){this.box.dataset.state='done';this.liq.level(1);this.txt.textContent='Saved';await wait(1500);this.box.dataset.state='idle';this.liq.level(0);this.txt.textContent=this.label}
+  async play(){if(this.box.dataset.state!=='idle')return;this.box.dataset.state='busy';this.liq.level(1);this.save();await wait(500);this.finish()}
 }
 
 /* ---------- Hold to delete ---------- */

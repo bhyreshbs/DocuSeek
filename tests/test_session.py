@@ -2,8 +2,11 @@
 
 import base64
 import json
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
@@ -82,6 +85,26 @@ def test_new_chat_keeps_the_documents(session):
     assert view["turns"] == [] and view["question"] is None and len(view["documents"]) == 1
 
 
+def test_an_edited_question_replaces_the_old_one_and_everything_after_it(session, monkeypatch):
+    seen = []
+    monkeypatch.setattr(session.workspace, "ask", lambda provider, text, history, report: seen.append((text, [q for q, _ in history])) or Answer("ok", True))
+    for n, text in enumerate(["First?", "Second?", "Third?"], start=1):
+        session.handle([{"n": n, "type": "ask", "text": text}])
+        finish(session)
+    session.handle([{"n": 4, "type": "ask", "text": "Second, edited?", "edit": 2}])
+    assert [t["question"] for t in finish(session)["turns"]] == ["First?", "Second, edited?"]
+    assert seen[-1] == ("Second, edited?", ["First?"])  # the old question isn't in the history
+
+
+def test_an_edit_is_ignored_while_a_question_is_running(session, monkeypatch):
+    release = threading.Event()
+    session.turns = [Turn(1, "First?", Answer("ok", True), PRIVATE)]
+    monkeypatch.setattr(session.workspace, "ask", lambda *args: release.wait(10) and Answer("ok", True))
+    session.handle([{"n": 2, "type": "ask", "text": "Second?"}, {"n": 3, "type": "ask", "text": "Edited?", "edit": 1}])
+    release.set()
+    assert [t["question"] for t in finish(session)["turns"]] == ["First?", "Second?"]
+
+
 def test_bad_upload_shows_the_reason(session):
     session.handle([{"n": 1, "type": "upload", "name": "x.pdf", "data": base64.b64encode(b"nope").decode()}])
     view = finish(session)
@@ -145,3 +168,9 @@ def test_backup_only_works_from_cloud_to_private(monkeypatch, llm, mode, answere
     assert turn["answer"]["found"] == answered and turn["mode"] == mode
     assert turn["note"] == ("Cloud failed, so the model on this laptop answered." if answered else "")
     assert bool(llm.prompts) == answered  # a Private question never reaches the other provider
+
+
+def test_the_page_opens_without_waiting_for_the_model_library():
+    code = "import sys, docuseek.ui; sys.exit('sentence_transformers' in sys.modules or 'torch' in sys.modules)"
+    root = Path(__file__).parent.parent
+    assert subprocess.run([sys.executable, "-c", code], cwd=root).returncode == 0

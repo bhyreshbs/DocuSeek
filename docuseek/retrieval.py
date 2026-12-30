@@ -2,12 +2,15 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import numpy as np
-from sentence_transformers import CrossEncoder
 
 from docuseek import config
 from docuseek.indexing import MODEL_LOCK, Chunk, DocumentIndex, get_embedder, tokenize
+
+if TYPE_CHECKING:
+    from sentence_transformers import CrossEncoder
 
 
 @dataclass(frozen=True)
@@ -17,11 +20,13 @@ class Hit:
 
 
 @lru_cache(maxsize=1)
-def _load_reranker() -> CrossEncoder:
+def _load_reranker() -> "CrossEncoder":
+    from sentence_transformers import CrossEncoder  # slow to import, see _load_embedder
+
     return CrossEncoder(config.RERANKER_MODEL, device="cpu")
 
 
-def get_reranker() -> CrossEncoder:
+def get_reranker() -> "CrossEncoder":
     """Return the reranker, loading it the first time."""
     with MODEL_LOCK:
         return _load_reranker()

@@ -9,6 +9,8 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 - **PDFs:** each answer cites the file and page. Click a citation to see the sentence on the page.
 - **CSV and Excel:** the LLM writes SQL and DuckDB does the maths. The answer shows the query, so you can check it.
 - **Web:** used only when your files don't have the answer. The answer links to the pages it used.
+- **Download the chat:** one button saves every question and answer with its sources as a text file.
+- **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
 - **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free.
 
 ![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
@@ -43,7 +45,7 @@ The router uses simple rules, so most questions need only one or two LLM calls.
 You need Python 3.12 and at least one of these:
 
 - **Cloud mode:** a free [Gemini API key](https://aistudio.google.com/apikey).
-- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer. The app starts in this mode when there is no Gemini key.
+- **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer, and the app starts Ollama by itself if it isn't running. The app starts in this mode when there is no Gemini key.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -74,11 +76,19 @@ One mode is enough: if you only set up Cloud or only Private, the check for the 
 
 **Windows:** if you get "file not found" errors while installing, Controlled Folder Access may be stopping Python from writing inside `Documents`. Move the project to another folder, or allow Python in Windows Security.
 
+It also makes every start slow, because Python can't save its compiled files. To keep them somewhere else, run this once and open a new terminal:
+
+```powershell
+[Environment]::SetEnvironmentVariable("PYTHONPYCACHEPREFIX", "$env:LOCALAPPDATA\pycache", "User")
+```
+
 ## Run
 
 ```powershell
 streamlit run app.py
 ```
+
+The page opens in a few seconds, and the search models load in the background. The first file or question may wait for them.
 
 Click "Try the sample files" and ask "What is the daily meal allowance?" or "Which region had the highest revenue?". One question can use both kinds of file: "What is the daily meal allowance and how many people work in Sales?" The button beside the logo opens and closes the sidebar. The sample files are made up. Don't use Cloud mode with private files: Google can use free-tier data to improve its products.
 

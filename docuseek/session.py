@@ -149,7 +149,7 @@ class Session:
                 case "sample" if event["name"] in SAMPLE_QUESTIONS:
                     self._start_upload(event["n"], event["name"], (SAMPLE_FOLDER / event["name"]).read_bytes())
                 case "ask":
-                    self._start_question(event["n"], event["text"])
+                    self._start_question(event["n"], event["text"], event.get("edit"))
                 case "stop":
                     self._stop_question()
                 case "clear":
@@ -228,9 +228,13 @@ class Session:
 
         self._pool.submit(work)
 
-    def _start_question(self, number: int, text: str) -> None:
+    def _start_question(self, number: int, text: str, edit: int | None = None) -> None:
+        """Answer a question in the background. edit is the ID of an earlier question that this one replaces."""
         if self.question and self.question.state == "running":
             return
+        # Later turns go too: they followed the old question, and would mislead the next follow-up.
+        place = next((i for i, turn in enumerate(self.turns) if turn.id == edit), len(self.turns))
+        self.turns = self.turns[:place]
         self.question = job = Job(number, text)
         mode, history = self.mode, history_for(self.mode, self.turns)
         provider = get_provider(mode)

@@ -68,11 +68,17 @@ const count = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' :
 const about = d => d.kind === 'PDF' ? `${count(d.pages, 'page')}, ${count(d.passages, 'passage')}`
   : d.sheets > 1 ? `${count(d.sheets, 'sheet')}, ${count(d.rows, 'row')}` : `${count(d.rows, 'row')}, ${count(d.columns, 'column')}`;
 
+const ICON = { // the shape differs too, for people who can't tell red from green
+  PDF: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h4"/></svg>',
+  TABLE: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.8h16M10 4v16"/></svg>',
+};
+
 function addRow(doc, fresh, before) {
-  const li = el('li', fresh ? 'in' : ''), paper = el('div', 'paper', '<span class="t"><b></b><small></small></span>');
+  const li = el('li', fresh ? 'in' : ''), paper = el('div', 'paper', ICON[doc.kind] + '<span class="t"><b></b><small></small></span>');
   const del = el('button', 'del fill', BIN), small = paper.querySelector('small'), open = el('button', 'icon open', EYE);
   paper.querySelector('b').textContent = paper.title = doc.name;
   small.textContent = about(doc);
+  li.dataset.kind = doc.kind;
   del.type = 'button';
   del.setAttribute('aria-label', 'Hold to delete ' + doc.name);
   open.type = 'button';
@@ -94,6 +100,7 @@ function addRow(doc, fresh, before) {
       rows.delete(doc.id);
       if (viewer.id === doc.id) showViewer(false);
       send('remove', { id: doc.id });
+      delete li.dataset.kind;
       li.innerHTML = '<div class="undo"><span></span><button type="button">Undo</button><i></i></div>';
       li.querySelector('span').textContent = doc.name + ' deleted';
       const gone = setTimeout(() => {
@@ -123,6 +130,15 @@ function drawDocuments() {
   drawEmpty();
   markOpenRow();
   pick('sample').hidden = state.documents.some(d => state.samples.includes(d.name)) || queue.some(f => f.sample) || (!small.matches && !pick('start').hidden); // the start screen has this button too
+}
+
+/* Red for PDFs, green for tables: the open file decides, or else all files together if they are one type */
+function colourSidebar() {
+  const kinds = new Set([...rows.values()].map(li => li.dataset.kind));
+  const kind = rows.get(viewer.id)?.dataset.kind ?? (kinds.size === 1 ? [...kinds][0] : undefined);
+  if (pick('aside').dataset.kind === kind) return;
+  kind ? pick('aside').dataset.kind = kind : delete pick('aside').dataset.kind;
+  dispatchEvent(new Event('themechange')); // the "Add documents" button has to draw itself again
 }
 
 /* ---------- Uploads: one at a time, the rest wait in a queue ---------- */
@@ -196,10 +212,69 @@ const down = () => pick('scroll').scrollTo({ top: 1e6, behavior: calm.matches ? 
 function addQuestion(id, text) {
   asked.add(id);
   leaveStart();
-  const bubble = el('div', 'q');
+  const box = el('div', 'mine'), bubble = el('div', 'q'), tools = el('div', 'tools');
   bubble.textContent = text;
-  pick('thread').append(bubble);
+  tools.append(tool('edit', PEN, 'Edit question', () => editQuestion(id, text, box)), copyQuestion(text));
+  box.append(bubble, tools);
+  pick('thread').append(box);
   down();
+}
+
+/* ---------- Copy or edit a question ---------- */
+const COPY = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></svg>';
+const PEN = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19 4 20zM13.5 7l3.5 3.5"/></svg>';
+const TICK = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
+const CROSS = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>';
+
+function tool(name, icon, label, click) {
+  const button = el('button', 'icon ' + name, icon);
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  button.onclick = click;
+  return button;
+}
+
+function copyQuestion(text) {
+  const say = (icon, label) => { button.innerHTML = icon; button.title = label; button.setAttribute('aria-label', label); };
+  const button = tool('copyq', COPY, 'Copy question', async () => {
+    try { await navigator.clipboard.writeText(text); say(TICK, 'Copied'); } catch { say(CROSS, 'Copy blocked'); }
+    setTimeout(() => say(COPY, 'Copy question'), 1300);
+  });
+  return button;
+}
+
+let closeEditor = () => {}; // only one question can be edited at a time
+
+/* The new question takes the place of the old one. Everything after it goes too, because it was about the old question. */
+function editQuestion(id, text, box) {
+  if (asker.busy) return;
+  closeEditor();
+  const form = el('form', 'editor', '<textarea rows="1" aria-label="Edit your question"></textarea><div><p></p><button type="button" class="copy fill">Cancel</button><button type="submit" class="copy fill go">Ask again</button></div>');
+  const input = form.querySelector('textarea'), fit = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 'px'; };
+  const later = [...box.parentNode.children].slice([...box.parentNode.children].indexOf(box) + 1);
+  if (later.some(item => item.matches('.mine'))) form.querySelector('p').textContent = 'The questions below will be removed.';
+  closeEditor = () => { form.remove(); box.classList.remove('editing'); closeEditor = () => {}; };
+  const cancel = () => { closeEditor(); box.querySelector('.edit').focus(); };
+  form.querySelector('[type=button]').onclick = cancel;
+  input.oninput = () => { fit(); form.querySelector('.go').disabled = !input.value.trim(); };
+  input.onkeydown = event => {
+    if (event.key === 'Escape') cancel();
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    const changed = input.value.trim();
+    if (!changed || asker.busy) return;
+    for (const item of [box, ...later]) item.remove();
+    askQuestion(changed, id);
+  };
+  box.classList.add('editing');
+  box.append(form);
+  input.value = text;
+  fit();
+  input.focus({ preventScroll: true });
+  form.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
 }
 
 function addAnswer(turn, old = false, open = true) {
@@ -312,8 +387,7 @@ function goTo(label, open) {
 }
 
 function actions(turn) {
-  const bar = el('div', 'acts'), download = el('div', 'dl'), copy = el('button', 'copy fill', '<span>Copy</span>');
-  new Downloader(download, () => save(turn));
+  const bar = el('div', 'acts'), copy = el('button', 'copy fill', '<span>Copy</span>');
   copy.type = 'button';
   const label = copy.querySelector('span'), liquid = new Liquid(copy);
   copy.onclick = async () => {
@@ -323,42 +397,59 @@ function actions(turn) {
     liquid.tint(result === 'Copied' ? '--doc' : '--bad').level(1);
     setTimeout(() => { label.textContent = 'Copy'; liquid.level(0); }, 1300);
   };
-  bar.append(download, copy);
+  bar.append(copy);
   return bar;
 }
 
-/* Save the answer and its sources as a text file */
-function save(turn) {
+/* ---------- Download the whole chat, with its sources, as one text file ---------- */
+function turnAsText(turn, i) {
   const details = s => s.kind === 'table'
     ? [s.sql, '', s.columns.join(' | '), ...s.rows.map(row => row.map((value, i) => show(value, s.columns[i])).join(' | '))].join('\n')
     : [...(s.kind === 'web' ? [s.title, s.url] : []), s.excerpt.filter(Boolean).join(' ')].join('\n');
   const sources = turn.answer.sources.map(s => `${sourceTitle(s)}\n${details(s)}`);
-  const text = [`Question: ${turn.question}`, `Answer: ${turn.answer.text}`, 'Sources:', ...sources, turn.note || `Answered in ${turn.mode} mode by DocuSeek.`].join('\n\n');
+  return [`Question ${i + 1}: ${turn.question}`, `Answer: ${turn.answer.text}`, ...(sources.length ? ['Sources:', ...sources] : []), turn.note || `Answered in ${turn.mode} mode.`].join('\n\n');
+}
+
+function saveChat() {
+  const now = new Date(), day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  const text = [`DocuSeek chat, ${day}`, ...state.turns.map(turnAsText)].join(`\n\n${'-'.repeat(60)}\n\n`);
   const link = el('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
-  link.download = 'docuseek-answer.txt';
+  link.download = `docuseek-chat-${day}.txt`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+new Downloader(pick('download'), saveChat, 'Download chat');
 
 const asker = new Asker(pick('ask'), {
   stop() { asker.halt(); send('stop'); },
-  async ask(text) {
-    const typing = document.activeElement === asker.input;
-    const id = send('ask', { text });
-    addQuestion(id, text);
+  ask(text) {
     asker.input.value = '';
-    await followQuestion(id);
-    if (typing) asker.input.focus({ preventScroll: true });
+    askQuestion(text);
   },
 });
 
+/* edit is the ID of the question that this one replaces */
+async function askQuestion(text, edit = null) {
+  const typing = edit || document.activeElement === asker.input;
+  closeEditor();
+  const id = send('ask', { text, edit });
+  addQuestion(id, text);
+  await followQuestion(id);
+  if (typing) asker.input.focus({ preventScroll: true });
+}
+
 async function followQuestion(id) {
+  const mark = el('div', 'running', '<canvas aria-hidden="true"></canvas>'); // shows under the question that the app is working
+  pick('thread').append(mark);
+  new Scene(mark.firstChild, 6).show(spark);
+  down();
   await asker.follow(() => {
     if (state.question?.id !== id) return null;
     const answer = state.turns.find(t => t.id === id)?.answer;
     return { ...state.question, found: answer?.found, web: fromWeb(answer) };
   });
+  mark.remove();
   drawTurns();
 }
 
@@ -388,6 +479,7 @@ pick('new').onclick = () => {
     return;
   }
   calmDown();
+  closeEditor();
   asker.halt();
   send('clear');
   asked.clear();
@@ -405,6 +497,7 @@ function calmDown() {
 function drawTurns() {
   const clearing = waiting.some(e => e.type === 'clear');
   pick('new').hidden = clearing || (!state.turns.length && !asker.busy);
+  pick('download').hidden = clearing || !state.turns.length;
   if (asker.busy || clearing) return; // the answer appears when the search animation ends
   for (const turn of state.turns) {
     if (!asked.has(turn.id)) addQuestion(turn.id, turn.question);
