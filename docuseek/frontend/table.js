@@ -21,7 +21,7 @@ function showSheet(number) {
   table.tHead.append(head);
   pagesBox.replaceChildren(table);
   pagesBox.scrollTo(0, 0);
-  document.getElementById('viewpage').textContent = countRows(grid.sheets[number].rows);
+  document.getElementById('viewpage').textContent = `${countRows(grid.sheets[number].rows)}, ${count(columns.length, 'column')}`;
   drawTabs();
   askForRows();
 }
@@ -59,6 +59,8 @@ function addRows({ n, rows }) {
     tr.append(...row.map((value, c) => gridCell(value, columns[c].number)));
     return tr;
   }));
+  // the first column stays in view while you scroll sideways, unless it is too wide for that
+  if (!grid.loaded) { const table = grid.body.parentNode; table.classList.toggle('pin', table.tHead.rows[0].cells[0].offsetWidth < 190); }
   grid.loaded += rows.length;
   if (rows.length) askForRows();
 }

@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,7 +15,7 @@ from docuseek import config
 from docuseek import session as session_module
 from docuseek.llm import CLOUD, PRIVATE, LLMError
 from docuseek.router import Answer
-from docuseek.session import Session, Turn
+from docuseek.session import Session, Turn, suggest
 
 
 def finish(session: Session) -> dict:
@@ -285,3 +286,10 @@ def test_the_page_opens_without_waiting_for_the_model_library():
     code = "import sys, docuseek.ui; sys.exit('sentence_transformers' in sys.modules or 'torch' in sys.modules)"
     root = Path(__file__).parent.parent
     assert subprocess.run([sys.executable, "-c", code], cwd=root).returncode == 0
+
+
+def test_a_suggestion_never_adds_up_book_numbers():
+    column = lambda label, repeats, is_number: SimpleNamespace(label=label, repeats=repeats, is_number=is_number)
+    table = SimpleNamespace(columns=[column("Department", True, False), column("Discount", False, True), column("ISBN", False, True)])
+    document = SimpleNamespace(name="books.csv", tables=[table])
+    assert suggest(document) == "Which department has the highest total discount?"

@@ -170,22 +170,30 @@ class Downloader{
   async play(){if(this.box.dataset.state!=='idle')return;this.box.dataset.state='busy';this.liq.level(1);this.save();await wait(500);this.finish()}
 }
 
-/* ---------- Hold to delete ---------- */
-async function swallow(paper,btn){
-  if(calm.matches)return;const a=paper.getBoundingClientRect(),b=btn.getBoundingClientRect();
-  await paper.animate([{transform:'none',opacity:.4},{transform:`translate(${b.left+b.width/2-a.left-a.width/2}px,${b.top+b.height/2-a.top-a.height/2}px) scale(.12)`,opacity:0}],{duration:320/speed,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'}).finished
-}
-function holdToDelete(btn,getPaper,{done,tap}){
-  let p=0,dir=0,raf=0,last=0,t0=0,lock=false;const liq=new Liquid(btn,{color:'--bad'});
-  const paint=()=>{btn.style.setProperty('--p',p);const q=getPaper();if(q)q.style.opacity=1-p*.6};
-  const loop=now=>{const dt=(now-last)*speed;last=now;p=clamp(p+dir*dt/(dir>0?1250:420));liq.level(p);paint();
-    if(p>=1){finish();return}if(p<=0&&dir<0){dir=0;return}raf=requestAnimationFrame(loop)};
-  const finish=async()=>{lock=true;dir=0;btn.classList.remove('on');const q=getPaper();if(q)await swallow(q,btn);p=0;liq.level(0);paint();lock=false;done()};
-  const go=()=>{const q=getPaper();if(lock||dir>0||!q)return;t0=performance.now();dir=1;btn.classList.add('on');last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)};
-  const off=()=>{if(dir<=0||lock)return;dir=-1;btn.classList.remove('on');if(performance.now()-t0<260){btn.classList.remove('nudge');void btn.offsetWidth;btn.classList.add('nudge');tap?.()}};
-  btn.onpointerdown=e=>{if(e.button)return;try{btn.setPointerCapture(e.pointerId)}catch{}go()};
-  btn.onpointerup=btn.onpointercancel=btn.onblur=off;btn.oncontextmenu=e=>e.preventDefault();
-  btn.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(!e.repeat)go()}};btn.onkeyup=e=>{if(e.key===' '||e.key==='Enter')off()}
+/* ---------- Delete: click the bin, then hold the row for under a second while it fills with red ----------
+   Letting go, Escape, the cross or a click elsewhere keeps the row. done() deletes it, closed() runs either way. */
+const HOLD_MS=650;
+function askToDelete(row,bin,name,{done,closed}){
+  const box=el('div','confirm',`<button type="button" class="hold">${BIN}<span class="t"><b>Hold to delete</b><small></small></span></button><button type="button" class="keep" aria-label="Keep it"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button>`);
+  const hold=box.querySelector('.hold'),say=box.querySelector('b'),liq=new Liquid(box,{color:'--bad',white:.5});
+  box.querySelector('small').textContent=name;hold.setAttribute('aria-label','Hold to delete '+name);
+  let p=0,dir=0,last=0,over=false;
+  const close=()=>{if(over)return;over=true;removeEventListener('pointerdown',outside,true);const back=box.contains(document.activeElement);box.classList.add('out');if(back)bin.focus({preventScroll:true});setTimeout(()=>{box.remove();closed?.()},calm.matches?0:180)};
+  const outside=e=>{if(!box.contains(e.target))close()};
+  const finish=async()=>{over=true;removeEventListener('pointerdown',outside,true);say.textContent='Deleted';liq.level(1);await wait(calm.matches?0:150);done();closed?.()};
+  const loop=now=>{if(over||!dir)return;p=clamp(p+dir*(now-last)/(dir>0?HOLD_MS:300));last=now;liq.level(p);box.style.setProperty('--p',p);
+    if(p>=1)return finish();if(p<=0&&dir<0){dir=0;return}requestAnimationFrame(loop)};
+  const turn=to=>{const idle=!dir;dir=to;if(idle){last=performance.now();requestAnimationFrame(loop)}};
+  const press=()=>{if(over||dir>0)return;say.textContent='Keep holding';turn(1)};
+  const release=()=>{if(over||dir<=0)return;say.textContent='Hold to delete';turn(-1);if(p<.3){hold.classList.remove('nudge');void hold.offsetWidth;hold.classList.add('nudge')}};
+  hold.onpointerdown=e=>{if(e.button)return;try{hold.setPointerCapture(e.pointerId)}catch{}press()};
+  hold.onpointerup=hold.onpointercancel=hold.onblur=release;hold.oncontextmenu=e=>e.preventDefault();
+  const isKey=e=>e.key===' '||e.key==='Enter';
+  hold.onkeydown=e=>{if(isKey(e)){e.preventDefault();if(!e.repeat)press()}};hold.onkeyup=e=>{if(isKey(e))release()};
+  box.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  box.onfocusout=e=>{if(e.relatedTarget&&!box.contains(e.relatedTarget))close()};
+  box.querySelector('.keep').onclick=close;
+  addEventListener('pointerdown',outside,true);row.append(box);hold.focus({preventScroll:true});
 }
 const BIN=`<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path class="lid" d="M5 7h14M10 7V4.5h4V7"/><path d="M7 10l.8 9.2a1 1 0 0 0 1 .8h6.4a1 1 0 0 0 1-.8L17 10"/></svg>`;
 

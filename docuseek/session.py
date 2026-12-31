@@ -34,7 +34,7 @@ SAMPLE_QUESTIONS = {
     "bluepeak_staff.xlsx": "What is the average salary in each department?",
 }
 MAX_SUGGESTIONS = 4
-NOT_AMOUNTS = words("id year month day date code number no phone zip price rate age unit")  # adding these up says little
+NOT_AMOUNTS = words("id year month day date code number no phone zip price rate age unit isbn issn barcode serial edition volume")  # adding these up says little
 UNEXPECTED = "Something went wrong. Please try again."
 
 

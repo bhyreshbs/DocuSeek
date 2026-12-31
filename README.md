@@ -11,8 +11,8 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 - **Web:** used when your files don't have the answer, or when you ask for it: "What is this file about, and search online for Lisbon". The answer links to the pages it used.
 - **Download the chat:** one button saves every question and answer with its sources as a text file.
 - **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
-- **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and "Add to this chat" puts more files in the open one.
-- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to the cloud. With a paid RapidRouter key, Claude Haiku can answer instead of Gemini.
+- **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and the + in the question box puts more files in the open one. The files button lists the files of the chat, to read, switch or delete them. Drag the line beside an open document to resize it. To delete a file or a chat, click its bin and hold for a moment, so nothing disappears by accident.
+- **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to the cloud. Private also looks different, plum with a lock instead of blue, so you always know which one you are in. With a paid RapidRouter key, Claude Haiku can answer instead of Gemini.
 
 ![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
 
@@ -123,7 +123,7 @@ If the search fails, the app says so and doesn't ask the LLM, so it can't make u
 
 The interface is separate:
 
-- `frontend/` is the page: `widgets.js` draws the animated controls and `app.js` connects them to Python.
+- `frontend/` is the page: `widgets.js` draws the animated controls, `start.js` the start screen, and `viewer.js` and `table.js` the open document. `app.js` connects them to Python.
 - `viewer.py` draws PDF pages for the document viewer and finds the cited sentence on the page. Click a citation number to see it highlighted.
 - `session.py` runs the work in the background and describes the screen as plain data.
 - `ui.py` shows the page in Streamlit and passes messages between the two.

@@ -29,7 +29,6 @@ function openDocument(id, { page = 1, text = '', sheet = 0 } = {}) {
   pagesBox.classList.toggle('table', doc.kind === 'TABLE');
   for (const button of ['zoomin', 'zoomout']) document.getElementById(button).hidden = doc.kind === 'TABLE';
   if (doc.kind === 'PDF') document.getElementById('sheets').hidden = true;
-  document.getElementById('viewname').textContent = doc.name;
   document.getElementById('viewpage').textContent = doc.kind === 'PDF' ? `Page ${page} of ${doc.pages}` : about(doc);
   viewer.request = send('open', { id, page, text, sheet });
   showViewer(true);
@@ -40,11 +39,12 @@ function showViewer(open) {
   document.body.classList.toggle('viewing', open);
   document.getElementById('viewer').inert = !open;
   makeRoom(open); // in app.js: folds the sidebar away on medium screens
+  placeFiles(open); // in app.js: the files button becomes the title of the document
   markOpenRow();
 }
 
 function markOpenRow() {
-  for (const [id, li] of rows) li.classList.toggle('active', id === viewer.id);
+  for (const [id, li] of rows) li.classList.toggle('active', id === viewer.id); // CSS hides the eye of the open file
   colourSidebar(); // in app.js
 }
 

@@ -26,6 +26,11 @@ const sessionId = (() => {
   } catch { return fresh; } // storage is blocked: works as before, but a refresh starts over
 })();
 
+/* Cloud and Private look different: CSS gives Private its own colours and locks. Known before Python answers, so a refresh doesn't flash. */
+root.dataset.room = 'cloud';
+try { root.dataset.room = localStorage.getItem('docuseek-room') || 'cloud'; } catch { /* private window */ }
+const inPrivate = () => root.dataset.room === 'private';
+
 function send(type, data = {}) {
   lastEvent = Math.max(lastEvent + 1, Date.now());
   waiting.push({ n: lastEvent, type, chat: shown, ...data });
@@ -82,28 +87,25 @@ const ICON = { // the shape differs too, for people who can't tell red from gree
 
 function addRow(doc, fresh, before) {
   const li = el('li', fresh ? 'in' : ''), paper = el('div', 'paper', ICON[doc.kind] + '<span class="t"><b></b><small></small></span>');
-  const del = el('button', 'del fill', BIN), small = paper.querySelector('small'), open = el('button', 'icon open', EYE);
+  const del = el('button', 'del', BIN), open = el('button', 'icon open', EYE);
   paper.querySelector('b').textContent = paper.title = doc.name;
-  small.textContent = about(doc);
+  paper.querySelector('small').textContent = about(doc);
   li.dataset.kind = doc.kind;
   del.type = 'button';
-  del.setAttribute('aria-label', 'Hold to delete ' + doc.name);
+  del.setAttribute('aria-label', 'Delete ' + doc.name);
   open.type = 'button';
   open.title = 'Open';
   open.setAttribute('aria-label', 'Open ' + doc.name);
-  open.onclick = paper.onclick = () => viewer.id === doc.id ? showViewer(false) : openDocument(doc.id);
+  open.onclick = paper.onclick = () => {
+    showFiles(false);
+    if (viewer.id !== doc.id) openDocument(doc.id);
+  };
   li.append(paper, open, del);
   before ? before.replaceWith(li) : fresh ? pick('docs').prepend(li) : pick('docs').append(li);
   rows.set(doc.id, li);
 
-  let hint;
   const chat = shown; // another chat may be open when the 5 seconds end
-  holdToDelete(del, () => li.querySelector('.paper'), {
-    tap() {
-      small.textContent = 'Hold the bin to delete';
-      clearTimeout(hint);
-      hint = setTimeout(() => small.textContent = about(doc), 1800);
-    },
+  del.onclick = () => askToDelete(li, del, doc.name, {
     done() {
       rows.delete(doc.id);
       if (viewer.id === doc.id) showViewer(false);
@@ -111,6 +113,7 @@ function addRow(doc, fresh, before) {
       delete li.dataset.kind;
       li.innerHTML = '<div class="undo"><span></span><button type="button">Undo</button><i></i></div>';
       li.querySelector('span').textContent = doc.name + ' deleted';
+      li.querySelector('button').focus({ preventScroll: true });
       const gone = setTimeout(() => {
         send('forget', { id: doc.id, chat });
         li.classList.add('gone');
@@ -128,10 +131,54 @@ function addRow(doc, fresh, before) {
 function drawEmpty() {
   const empty = !pick('docs').children.length, other = state.mode === 'Cloud' ? 'Private' : 'Cloud';
   pick('nodocs').hidden = !empty;
-  pick('here').hidden = pick('addhere').hidden = empty;
+  drawFilesButton(empty);
   const text = 'No documents here yet. Add a PDF, CSV or Excel file to start.' + (state.otherChats ? ` Your ${count(state.otherChats, other + ' chat')} ${state.otherChats === 1 ? 'is' : 'are'} under ${other}.` : '');
   if (pick('nodocs').textContent !== text) pick('nodocs').textContent = text;
 }
+
+/* The button above the chat, and the list of this chat's files that it opens */
+const STACK = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h7l4 4v10H8zM15 3v4h4M5 7v14h10"/></svg>';
+let filesShown = 0;
+function drawFilesButton(empty = pick('files').hidden) {
+  const id = viewer.id ?? (rows.size === 1 ? [...rows.keys()][0] : null); // one name to show, or else a number
+  const doc = state?.documents.find(d => d.id === id), label = doc?.name ?? count(rows.size, 'file'), kind = doc?.kind ?? '';
+  if (empty) showFiles(false);
+  pick('files').hidden = empty;
+  if (pick('fileslabel').textContent !== label) pick('fileslabel').textContent = label;
+  if (pick('fileskind').dataset.kind !== kind) {
+    pick('fileskind').dataset.kind = kind;
+    pick('fileskind').innerHTML = ICON[kind] ?? STACK;
+  }
+  if (rows.size > filesShown && !calm.matches) pick('filesbtn').animate([{ opacity: .4 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' });
+  filesShown = rows.size;
+}
+
+/* The button has the same place on the screen with and without an open document: above the chat, or above the document */
+function placeFiles(viewing) {
+  const files = pick('files'), home = viewing ? $('.view-bar') : pick('chat');
+  if (files.parentNode !== home) {
+    const focused = files.contains(document.activeElement);
+    home.prepend(files);
+    if (focused) pick('filesbtn').focus({ preventScroll: true }); // moving an element takes its focus away
+  }
+  drawFilesButton();
+}
+
+const filesOpen = () => pick('files').classList.contains('open');
+function showFiles(open) {
+  pick('files').classList.toggle('open', open);
+  pick('filesbtn').setAttribute('aria-expanded', open);
+  pick('filesmenu').inert = !open;
+}
+pick('filesbtn').onclick = () => showFiles(!filesOpen());
+addEventListener('pointerdown', e => { if (filesOpen() && !e.target.closest('#files')) showFiles(false); });
+pick('files').addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('#files')) showFiles(false); });
+addEventListener('keydown', e => { // before the viewer sees the key, so Escape closes one thing at a time
+  if (e.key !== 'Escape' || !filesOpen() || $('.docs .confirm:not(.out)')) return;
+  e.stopPropagation();
+  showFiles(false);
+  pick('filesbtn').focus();
+}, true);
 
 function drawDocuments() {
   if (!waiting.length) { // otherwise Python's list doesn't include the latest click yet
@@ -149,7 +196,7 @@ function drawDocuments() {
 /* Red for PDFs, green for tables: the open file decides, or else all files together if they are one type */
 function colourSidebar() {
   const kinds = new Set([...rows.values()].map(li => li.dataset.kind));
-  const kind = rows.get(viewer.id)?.dataset.kind ?? (kinds.size === 1 ? [...kinds][0] : undefined);
+  const kind = inPrivate() ? undefined : rows.get(viewer.id)?.dataset.kind ?? (kinds.size === 1 ? [...kinds][0] : undefined); // Private keeps its own colour
   if (pick('aside').dataset.kind === kind) return;
   kind ? pick('aside').dataset.kind = kind : delete pick('aside').dataset.kind;
   dispatchEvent(new Event('themechange')); // the "Add documents" button has to draw itself again
@@ -485,6 +532,7 @@ function showChat() {
   emptyThread();
   rows.clear();
   pick('docs').replaceChildren();
+  showFiles(false);
   showViewer(false);
   for (const turn of state.turns) {
     addQuestion(turn.id, turn.question);
@@ -511,30 +559,31 @@ const BUBBLE = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="tru
 
 function drawChats() {
   const list = pick('chats'), key = JSON.stringify([state.chat, state.mode, state.chats]);
-  if (list.dataset.key === key) return;
+  if (list.dataset.key === key || list.querySelector('.confirm')) return; // don't redraw while a chat is being deleted
   list.dataset.key = key;
   pick('chatshead').hidden = !state.chats.length;
   pick('chatshead').textContent = `${state.mode} chats`;
   list.replaceChildren(...state.chats.map(chat => {
     const li = el('li'), kind = chat.kinds.length === 1 ? chat.kinds[0] : ''; // files of both types: no colour
-    const open = el('button', 'open', (ICON[kind] ?? BUBBLE) + '<span class="t"><b></b><small></small></span>'), del = el('button', 'del fill', BIN);
+    const open = el('button', 'open', (ICON[kind] ?? BUBBLE) + '<span class="t"><b></b><small></small></span>'), del = el('button', 'del', BIN);
     if (kind) li.dataset.kind = kind;
     open.type = del.type = 'button';
     open.querySelector('b').textContent = open.title = chat.name;
-    const small = open.querySelector('small'), about = chat.running ? 'Answering' : `${count(chat.files, 'file')}, ${count(chat.questions, 'question')}`;
-    small.textContent = about;
+    open.querySelector('small').textContent = chat.running ? 'Answering' : count(chat.files, 'file') + (chat.questions ? `, ${count(chat.questions, 'question')}` : '');
     open.setAttribute('aria-current', chat.id === state.chat);
     open.onclick = () => {
       send('switch', { chat: chat.id }); // also for the open chat, because the last click may not have reached Python yet
       go('chat'); // on a phone, the list is on another page
     };
-    del.setAttribute('aria-label', `Hold to delete the chat ${chat.name}`);
-    holdToDelete(del, () => open, {
-      tap() {
-        small.textContent = 'Hold the bin to delete';
-        setTimeout(() => small.textContent = about, 1800);
+    del.setAttribute('aria-label', `Delete the chat ${chat.name}`);
+    del.onclick = () => askToDelete(li, del, chat.name, {
+      done() {
+        send('delete', { chat: chat.id });
+        const height = li.offsetHeight, gone = () => { li.remove(); drawChats(); };
+        li.style.overflow = 'hidden';
+        li.animate([{ height: `${height}px`, opacity: 1 }, { height: 0, opacity: 0 }], { duration: calm.matches ? 0 : 240, easing: 'ease-in-out', fill: 'forwards' }).finished.then(gone, gone);
       },
-      done() { li.remove(); send('delete', { chat: chat.id }); },
+      closed: drawChats,
     });
     li.append(open, del);
     return li;
@@ -597,14 +646,30 @@ function drawSuggestions() {
 /* ---------- Cloud or Private ---------- */
 const HINT = {
   Cloud: () => `${state.cloud.name} writes the answers. If it fails, the model on this laptop takes over.`,
-  Private: () => 'Answers are made on this laptop. Web searches still go online.',
+  Private: () => 'The model runs on this laptop. Only web searches go online.',
 };
 const NOTE = {
   Cloud: () => `Your question and the matching text or rows are sent to ${state.cloud.sentTo}.`,
-  Private: () => "Your documents stay on this laptop. A question they can't answer is searched online.",
+  Private: () => "Your files never leave this laptop. Only questions they can't answer are searched online.",
 };
 
-function drawMode(mode = state.mode, problem = state.modeProblem) {
+/* from: the button that was clicked. The new look grows out of it. */
+function setRoom(room, from) {
+  if (root.dataset.room === room) return;
+  remember.set('room', room);
+  const change = () => {
+    root.dataset.room = room;
+    colourSidebar();
+    furnish();
+    dispatchEvent(new Event('themechange'));
+  };
+  from ? reveal(from, change) : change();
+}
+function furnish() { asker.input.placeholder = inPrivate() ? 'Ask in private' : 'Ask your documents'; }
+furnish();
+
+function drawMode(mode = state.mode, problem = state.modeProblem, from) {
+  setRoom(mode === 'Private' ? 'private' : 'cloud', from);
   for (const b of pick('mode').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.mode === mode);
   const hint = pick('modehint'), text = problem || HINT[mode]();
   hint.classList.toggle('bad', !!problem);
@@ -617,18 +682,24 @@ pick('mode').onclick = e => {
   const button = e.target.closest('button'), mode = button?.dataset.mode;
   if (!mode || !state || button.getAttribute('aria-pressed') === 'true') return; // state.mode can be one click behind
   send('mode', { mode });
-  drawMode(mode, ''); // move the switch at once; Python confirms it a moment later
+  drawMode(mode, '', button); // move the switch at once; Python confirms it a moment later
 };
 
 /* ---------- Start screen ---------- */
 for (const id of ['startadd', 'startsample']) new Liquid(pick(id), { level: id === 'startadd' ? 1 : 0 });
-const START = [
-  ['Ask your documents anything', 'Add a PDF, CSV or Excel file and see where every answer comes from.'],
-  ['What do you want to know?', 'Ask a question below, or open a document to read it.'],
-];
+const START = { // without files, and with files
+  cloud: [
+    ['Ask your documents anything', 'Add a PDF, CSV or Excel file and see where every answer comes from.'],
+    ['What do you want to know?', 'Ask a question below. Every answer shows where it came from.'],
+  ],
+  private: [
+    ['Between you and this laptop', 'Add the files you would not upload anywhere. A model on this laptop reads them.'],
+    ['Your files stay on this laptop', 'A model on this laptop reads them and writes the answers.'],
+  ],
+};
 
 function drawStart() {
-  const [head, text] = START[state.documents.length ? 1 : 0];
+  const [head, text] = START[root.dataset.room][state.documents.length ? 1 : 0];
   if (pick('starthead').textContent !== head) {
     pick('starthead').textContent = head;
     pick('starttext').textContent = text;
@@ -688,26 +759,48 @@ function makeRoom(viewing) {
   if (!viewing && folded) { folded = false; setSidebar(true); }
 }
 
+/* Drag the line between the document and the chat, or use the arrow keys on it. CSS keeps room for the chat. */
+const divider = pick('divider'), MIN_VIEW = 340;
+function setViewWidth(width) {
+  width ? document.body.style.setProperty('--wide', `${Math.max(MIN_VIEW, Math.round(width))}px`) : document.body.style.removeProperty('--wide');
+  remember.set('view', width ? Math.max(MIN_VIEW, Math.round(width)) : '');
+}
+const viewWidth = () => pick('viewer').getBoundingClientRect().width;
+setViewWidth(Number(remember.get('view')));
+divider.onpointerdown = e => {
+  if (e.button) return;
+  divider.setPointerCapture(e.pointerId);
+  document.body.classList.add('sizing');
+};
+divider.onpointermove = e => { if (divider.hasPointerCapture(e.pointerId)) setViewWidth(e.clientX - pick('viewer').getBoundingClientRect().left); };
+divider.onlostpointercapture = () => document.body.classList.remove('sizing');
+divider.ondblclick = () => setViewWidth(0);
+divider.onkeydown = e => {
+  const step = { ArrowLeft: -40, ArrowRight: 40 }[e.key];
+  if (step) { e.preventDefault(); setViewWidth(viewWidth() + step); }
+};
+
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : dark.matches;
 const paint = () => document.body.classList.toggle('night', isDark());
 if (remember.get('theme')) root.dataset.theme = remember.get('theme');
-pick('theme').onclick = () => {
-  const change = () => {
-    root.dataset.theme = isDark() ? 'light' : 'dark';
-    remember.set('theme', root.dataset.theme);
-    paint();
-    dispatchEvent(new Event('themechange'));
-  };
+pick('theme').onclick = () => reveal(pick('theme'), () => {
+  root.dataset.theme = isDark() ? 'light' : 'dark';
+  remember.set('theme', root.dataset.theme);
+  paint();
+  dispatchEvent(new Event('themechange'));
+});
+
+/* A new look, for the theme or for Private, grows out of the button as a circle */
+function reveal(button, change) {
   if (!document.startViewTransition || calm.matches) return change();
-  // The new theme grows out of the button as a circle
-  const { left, top, width, height } = pick('theme').getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
+  const { left, top, width, height } = button.getBoundingClientRect(), x = left + width / 2, y = top + height / 2;
   const size = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   document.startViewTransition(change).ready.then(() => root.animate(
     { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${size}px at ${x}px ${y}px)`] },
     { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' },
   )).catch(() => {});
-};
+}
 dark.onchange = paint;
 paint();
 

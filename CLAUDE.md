@@ -71,12 +71,20 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
   - No key was found in the git history.
 
 - [x] Edit and copy a question, and a running mark under it (the user asked for them on 30 December). An edit is an `ask` event with `edit` set to the old turn's ID; `session.py` drops that turn and every later one. Editing is hidden while a question runs. The mark is a `Scene` (`spark` in `widgets.js`).
-- [x] File colours and a calmer light theme (the user asked for them on 30 December): PDFs are red and tables green, only in the sidebar. Each row has its type's colour and icon. `colourSidebar` tints the whole sidebar for the open file, or when all files are one type. It works by changing `--doc` inside `aside`, so canvas drawings must ask their own element for a colour: `css('--doc', element)`. The user likes the dark theme as it is: `--hair` and `--edge` are transparent there.
+- [x] File colours and a calmer light theme (the user asked for them on 30 December): PDFs are red and tables green, only in the sidebar and the file list. Each row has its type's colour and icon. `colourSidebar` tints the whole sidebar for the open file, or when all files are one type. It works by changing `--doc` inside `aside`, so canvas drawings must ask their own element for a colour: `css('--doc', element)`. The user likes the dark theme as it is: `--hair` and `--edge` are transparent there.
 - [x] The app starts Ollama by itself (30 December): `start_ollama` in `llm.py` runs `ollama serve` when nothing answers, and it keeps running after the app stops. The user had Gemini overloaded while Ollama was closed, so nothing could answer. Tests never start it (`no_real_ollama` in `tests/conftest.py`).
 - [x] One "Download chat" button beside "New chat" replaces the Download button under every answer (the user asked for it on 30 December). `saveChat` in `app.js` writes the text file in the browser. Copy stays under each answer.
 - [x] Separate chats (the user asked for them on 30 December: several files per chat, nothing saved to disk). Built on the branch `separate-chats`.
   - A `Chat` in `session.py` owns its `Workspace` (files, index, database) and its turns, and belongs to Cloud or Private for good. This also fixed a privacy gap: before, a file added in Private could be used by a Cloud question.
-  - "Add documents" starts a new chat unless the open one is empty. "Add to this chat" and dropping a file use the open chat. "New chat" became "Clear chat". Deleting a chat has no undo.
+  - "Add documents" starts a new chat unless the open one is empty. The + in the question box (the user's choice on 31 December, instead of an "Add to this chat" button) and dropping a file use the open chat. The + stays usable while a question runs, except when the chat is narrow. "New chat" became "Clear chat". Deleting a chat has no undo.
+  - The files of the open chat are in a list that opens from a button above the chat ("3 files"), beside "Add documents" (the user's choice on 31 December, instead of a list in the sidebar). It is hidden when the chat has no files. On a phone, the "Files" tab became "Menu".
+- [x] Interface polish (the user asked for the best quality on 31 December):
+  - The files button keeps its place when a document opens: `placeFiles` in `app.js` moves it into the viewer's header, where it is the title and switches files. With one file it shows the name instead of "1 file".
+  - The line between the document and the chat can be dragged (`divider` in `app.js`, width in `--wide`, kept in localStorage). A double-click resets it, and the chat always keeps 400 px.
+  - Tables keep their first column in view while you scroll sideways (class `pin`), unless it is wider than 190 px.
+  - Suggestions look like buttons. The bin of a chat appears on hover, but always on a touch screen.
+  - Private has its own look (the user said it felt like Cloud): plum instead of blue, locks, its own texts and a padlock on the start screen. `setRoom` in `app.js` sets `data-room` on the page, and the colours are at the end of `style.css`. The sidebar isn't tinted by file type there. Texts must stay true: web searches still go online in Private.
+  - To delete a file or a chat, click its bin, then hold the row for 0.65 s (`askToDelete` in `widgets.js`). Before, the bin itself had to be held, which nobody could guess. A file can still be brought back for 5 seconds.
   - Every event from the page names its chat. An event for a deleted chat is ignored, never moved to the open one.
   - One question is answered at a time, oldest first; the others say "Waiting for your other chat".
   - Files and questions wait until a switch is finished (`arrived()` in `app.js`). Before that, a file added right after clicking Private went to the Cloud chat.
@@ -95,7 +103,9 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 
 ### Resume here
 
-All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). Left for the user: make the repo visible to RootsGoods, record the video, submit. The user also has new ideas to add first.
+All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). Left for the user: make the repo visible to RootsGoods, record the video, submit.
+
+On 31 December the interface was polished (see above) and the README, its screenshots and `demo-script.md` were updated to match. The screenshots are taken in Private mode, to save RapidRouter credit. Idea for after the submission: a switch in Private that turns web search off.
 
 Useful to know:
 

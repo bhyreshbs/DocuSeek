@@ -25,11 +25,28 @@ const startAnswer = (i, w, h) => { // 4 lines of 6 words, each word made of 4 sh
   return { x: left + word * step + (part + .5) * size, y: h / 2 + (line - 1.5) * 26, w: size + (part < 3 ? 5 : 0), h: 9, r: 3, on: line === 1 || (line === 2 && word < 2) ? 1 : 0 };
 };
 
+/* Only in Private: the pages become a padlock. Its shackle drops shut, and then it fills with colour. */
+let lockedAt = 0;
+const startLock = (i, w, h) => {
+  const x = w / 2, top = h / 2 - 16, closed = calm.matches ? 1 : clamp((performance.now() - lockedAt - 1100) / 160);
+  if (i < 26) { // the shackle: up, around and down
+    const R = 34, leg = 20, at = i / 25 * (2 * leg + Math.PI * R), up = top - 6 - (1 - closed) * 16;
+    if (at < leg) return { x: x - R, y: up - at, w: 12, h: 12, r: 6, on: closed };
+    if (at > leg + Math.PI * R) return { x: x + R, y: up - (2 * leg + Math.PI * R - at), w: 12, h: 12, r: 6, on: closed };
+    const turn = Math.PI - (at - leg) / R;
+    return { x: x + Math.cos(turn) * R, y: up - leg - Math.sin(turn) * R, w: 12, h: 12, r: 6, on: closed };
+  }
+  const n = i - 26, column = n % 10, row = n / 10 | 0, keyhole = row > 1 && row < 5 && (column === 4 || column === 5);
+  return { x: x + (column - 4.5) * 12, y: top + 6 + row * 12, w: 10, h: 10, r: 3, on: keyhole ? 0 : closed };
+};
+
 const startScene = new Scene(document.getElementById('startart'), 96);
 let startTimer;
 function playStart(step = 0) {
   clearTimeout(startTimer);
-  const [shape, over, ms] = [[startSheets, startLens, 5200], [startWave, null, 2800], [startAnswer, null, 3000]][step % 3];
+  const middle = root.dataset.room === 'private' ? [startLock, null, 4200] : [startWave, null, 2800];
+  const [shape, over, ms] = [[startSheets, startLens, 5200], middle, [startAnswer, null, 3000]][step % 3];
+  lockedAt = performance.now();
   startScene.show(shape, { over });
   if (!calm.matches) startTimer = setTimeout(playStart, ms, step + 1);
 }
