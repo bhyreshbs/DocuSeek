@@ -9,12 +9,29 @@ Answers come from your PDF, CSV and Excel files. If they don't have the answer, 
 - **PDFs:** each answer cites the file and page. Click a citation to see the sentence on the page.
 - **CSV and Excel:** the LLM writes SQL and DuckDB does the maths. The answer shows the query, so you can check it.
 - **Web:** used when your files don't have the answer, or when you ask for it: "What is this file about, and search online for Lisbon". The answer links to the pages it used.
+- **Follow-up questions:** after a question about international trips, "And for domestic trips?" is enough.
 - **Download the chat:** one button saves every question and answer with its sources as a text file.
 - **Edit a question:** the new version replaces the old one and removes what came after it, so an old answer can't mislead the next one.
 - **Separate chats:** every chat has its own files and history, so answers never mix. "Add documents" starts a new chat, and the + in the question box puts more files in the open one. The files button lists the files of the chat, to read, switch or delete them. Drag the line beside an open document to resize it. To delete a file or a chat, click its bin and hold for a moment, so nothing disappears by accident.
 - **Cloud or Private:** use Gemini, or a model that runs on your own computer. Both are free. Each has its own chats, so a file you add in Private is never sent to the cloud. Private also looks different, plum with a lock instead of blue, so you always know which one you are in. With a paid RapidRouter key, Claude Haiku can answer instead of Gemini.
 
 ![An answer from a table, with a bar chart and the SQL query](docs/table-answer.png)
+
+| Cloud | Private |
+|---|---|
+| ![The start screen in Cloud mode, in blue](docs/cloud.png) | ![The start screen in Private mode, in plum with a padlock](docs/private.png) |
+
+## Built with
+
+| Part | Choice |
+|---|---|
+| Page | Streamlit, showing a custom HTML, CSS and JavaScript interface |
+| Cloud model | Gemini 3.5 Flash-Lite, then 3.8 Flash (free), or Claude Haiku 5.5 through RapidRouter (paid) |
+| Private model | Qwen 3.5 4B through Ollama |
+| PDF text | PyMuPDF |
+| Search | FAISS with `bge-small-en-v1.5`, BM25, and the `ms-marco-MiniLM-L-6-v2` reranker, all on your computer |
+| Tables | DuckDB |
+| Web search | `ddgs`, then Wikipedia |
 
 ## Architecture
 
@@ -23,7 +40,9 @@ flowchart TD
     PDF[PDF] --> CH[Cut pages into chunks] --> IX[(FAISS and BM25)]
     CSV[CSV or Excel] --> CO[Find the column types] --> DB[(DuckDB)]
 
-    Q([Question]) --> R{{Router: PDFs, tables or both?}}
+    Q([Question]) --> X{{Asks for a web search?}}
+    X -- that part --> W
+    X -- everything else --> R{{Router: PDFs, tables or both?}}
     R --> S[Search both indexes, merge, rerank]
     R --> T[LLM writes SQL, DuckDB runs it read-only]
     IX --> S
@@ -49,6 +68,8 @@ You need Python 3.12 and at least one of these:
 - **Private mode:** [Ollama](https://ollama.com/download), then `ollama pull qwen3.5:4b-q4_K_M` (3.3 GB). The model runs on your computer, and the app starts Ollama by itself if it isn't running. The app starts in this mode when there is no cloud key.
 
 ```powershell
+git clone https://github.com/bhyreshbs/DocuSeek.git
+cd DocuSeek
 py -3.12 -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -57,7 +78,7 @@ copy .env.example .env
 
 On macOS or Linux, use `python3.12 -m venv .venv`, `source .venv/bin/activate` and `cp .env.example .env`.
 
-If `py` can't find Python 3.12, [uv](https://docs.astral.sh/uv/) can download it for you. Replace the first three commands with these:
+If `py` can't find Python 3.12, [uv](https://docs.astral.sh/uv/) can download it for you. After `cd DocuSeek`, use these instead of the `py`, `activate` and `pip` lines:
 
 ```powershell
 uv venv --python 3.12
@@ -67,7 +88,7 @@ uv pip install --index-strategy unsafe-best-match -r requirements.txt
 
 The extra option lets uv look for packages on PyPI as well as in PyTorch's own index.
 
-For Cloud mode, add your key to `.env`. Then check the setup. The first run downloads two small models.
+For Cloud mode, open `.env` and put your key after `GEMINI_API_KEY=` or `RAPIDROUTER_API_KEY=`. If both are filled in, RapidRouter is used. Then check the setup. The first run downloads two small models.
 
 ```powershell
 python scripts/check_setup.py
@@ -128,7 +149,7 @@ The interface is separate:
 - `session.py` runs the work in the background and describes the screen as plain data.
 - `ui.py` shows the page in Streamlit and passes messages between the two.
 
-Refreshing the page keeps your files and chats: the browser remembers a random session ID, and the app keeps that session in memory. Nothing is written to disk, so everything is gone when you stop the app.
+Refreshing the page keeps your files and chats: the browser remembers a random session ID, and the app keeps that session in memory. Nothing is written to disk, so everything is gone when you stop the app, or after 12 hours without use.
 
 The pipeline reports progress by calling a function with the stage, the current count and the total. The page shows each stage for at least 0.7 seconds, so small files don't flash past, but it never shows more progress than has really happened.
 
@@ -156,6 +177,7 @@ I also asked Claude Haiku 5.5 ten of these questions, a small test to save credi
 - **Wrong details in Private mode:** two of the misses were good answers with one wrong detail. A summary gave the 20 units of Physics as the total for the whole syllabus. Check the sources for anything important.
 - **Some table follow-ups:** "Which island is it from?" after a question about the heaviest penguin can give the wrong island. Asking the full question is safer.
 - **Indirect questions:** "What happens if I hand in my receipts 70 days after a trip?" isn't found, although the handbook gives a 60-day limit.
+- **File size:** 50 MB for each file.
 - **Scanned PDFs:** there is no OCR, so the app says that it can't find any text.
 
 Every question, answer and mistake is in [`evaluation/`](evaluation/results/README.md). To run it yourself:
