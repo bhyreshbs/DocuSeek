@@ -103,7 +103,7 @@ Working in 8 phases (this replaces the order in "Build order"). Stop after each 
 
 ### Resume here
 
-All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). Left for the user: make the repo visible to RootsGoods, record the video, submit.
+All 8 phases are done, and the repo is https://github.com/bhyreshbs/DocuSeek. `docuseek-ui.html` and `demo-script.md` stay out of it (the user's decision). The repo is public. On 31 December all of its history was searched for the real keys, and none were found. Left for the user: record the video, submit.
 
 On 31 December the interface was polished (see above) and the README, its screenshots and `demo-script.md` were updated to match. The screenshots are taken in Private mode, to save RapidRouter credit. Idea for after the submission: a switch in Private that turns web search off.
 
